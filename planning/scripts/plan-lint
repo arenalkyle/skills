@@ -31,7 +31,7 @@ NEAR_MISS = [
     (re.compile(r'\b(?:line|lines|ln)\s+\d+\b', re.I), 'prose line reference'),
 ]
 SECRET = re.compile(r'(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|sk-[A-Za-z0-9_-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})')
-PLACEHOLDER = re.compile(r'\b(TBD|TODO|FIXME|XXX)\b|^\s*\.\.\.\s*$|lorem ipsum', re.I)
+PLACEHOLDER = re.compile(r'\b(TBD|TODO|FIXME|XXX)\b|^\s*\.\.\.\s*$|[Ll]orem ipsum')
 
 errors = warnings = 0
 fix = '--fix-lines' in sys.argv
@@ -68,6 +68,8 @@ def check_evidence(path, root, lines):
     """Validate every citation; return the (possibly re-anchored) lines."""
     out = list(lines); i = 0; changed = False
     for n, l in prose_lines(lines):
+        if len(CITE.findall(l)) > 1:
+            report('E107', path, n, 'more than one citation on a line', 'put each citation on its own line, each followed by its own quote')
         if CITE.search(l):
             continue
         for rx, why in NEAR_MISS:
@@ -139,7 +141,12 @@ def cap(path, lines, kind):
 
 
 def placeholders(path, lines):
+    body_start = 0
+    if lines and lines[0].strip() == '---':
+        body_start = next((k + 1 for k in range(1, len(lines)) if lines[k].strip() == '---'), 0)
     for n, l in prose_lines(lines):
+        if n <= body_start:
+            continue
         if PLACEHOLDER.search(l):
             report('B602', path, n, 'placeholder text', 'replace it with the decision, or delete the line')
 
@@ -269,7 +276,7 @@ def check_finding(path, lines):
     for n, l in prose_lines(lines):
         if re.match(r'^\s*(?:[-*]|\d+\.)\s+\S', l) and not (CITE.search(l) or re.search(r'\bC-\d{3}\b', l)):
             nxt = lines[n] if n < len(lines) else ''
-            if not nxt.startswith('>'):
+            if not (nxt.startswith('>') or (nxt.lstrip().startswith('```') and '`' in l)):
                 report('F701', path, n, 'statement without evidence', 'add a citation with a quote, or reference a claim (C-NNN)')
 
 
