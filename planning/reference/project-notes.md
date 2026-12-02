@@ -22,10 +22,10 @@ Where nothing settles a topic, the default applies. Never block on a missing top
 | ADRs | folder, numbering, template | `adrs/` drafts in the plan folder |
 | Models | the top tier (Opus or Sonnet), and any per-role override | top = the session model |
 | Isolation | `none`, `one worktree per plan` (sub-plans run one at a time inside it), or `worktree per sub-plan` (parallel) | `none`: sub-plans run one at a time in the current checkout |
-| Commits | `none` (the owner commits), `one per plan`, or `one per sub-plan` | `none` |
+| Commits | `none` (the owner commits), `one per plan` (one per repo the plan changes; the commit message carries anything the notes require, such as a read-back), or `one per sub-plan` | `none` |
 | PRs | `none`, `one per plan` (one per repo the plan changes), or `one per sub-plan` | `none` |
 | Tickets | the system (or `none`); where a ticket's text is read from (a local file such as `tickets/<ID>.md`, or a command); how to update it (a command, or `manual`, meaning tell the owner what to change); per plan or per sub-plan | `none`: the skills never touch a ticket system, and never call a remote one unless the notes give the command |
-| First step | a required step before tests, such as a read-back | none |
+| First step | a required step before tests, such as a read-back, and where its text goes (for example, a section of the commit message) | none |
 | Network | what the gate may fetch (package installs) | package installs only |
 | Standards | the index file and rules per domain; whether findings cite rule ids; the suppression policy | the repo's lint config |
 | Gate | build, test and lint commands; each test runner's machine-readable report and how to read test names from it; mutation task; skip-marker patterns; docs checks | ask the owner while planning, then propose the line for the notes |
