@@ -1,6 +1,6 @@
 # Plan folder, templates, gate and branches
 
-Shared by `/grill-to-plan`, `/planning` and `/implement`. One plan, one folder.
+Shared by `/grill-the-plan`, `/planning` and `/implement`. One plan, one folder.
 
 ## Where
 
@@ -15,9 +15,9 @@ Shared by `/grill-to-plan`, `/planning` and `/implement`. One plan, one folder.
 ```
 PLAN.md        goal, spec link, Global Constraints, file map, sub-plan table
 STATUS.md      current state only, overwritten in place; a view of the sub-plan frontmatter
-SPEC.md        the spec (or a link); /grill-to-plan writes it from decisions/
-decisions/     NNN-<slug>.md, one decision each
-findings/      NN-<slug>.md research; SP-NN-guesses.md (test author); DISPUTE-SP-NN-N.md disputes and plan conflicts
+SPEC.md        the spec (or a link); /grill-the-plan writes it from decisions/
+decisions/     NNN-<slug>.md, one decision each; TREE.md, open decisions and what they depend on
+findings/      CLAIMS.md (the claims ledger, evidence.md); NN-<slug>.md research; SP-NN-guesses.md (test author); DISPUTE-SP-NN-N.md disputes and plan conflicts
 adrs/          draft ADRs; promoted to the repo's ADR folder once the owner approves
 sub-plans/     SP-NN-<slug>.md, one per sub-agent run; frontmatter is the source of truth for status
 tests/         TEST-PLAN.md, locks/SP-NN.sha256, locks/SP-NN.arbiter
@@ -100,7 +100,7 @@ Commit `feat(SP-NN): <title>`, then report: the gate output tail, the commit sha
 What this sub-plan leaves alone.
 
 ## Stop and report when
-- A locked test looks wrong. Write `findings/DISPUTE-SP-NN-<n>.md` with: the failing gate output, the smallest input that shows it, the value the test asserts, the value the spec gives and how it follows from the spec. Finish every other test, then report `blocked`.
+- A locked test looks wrong. Write `findings/DISPUTE-SP-NN-<n>.md`, citing the test and the spec in the evidence format (`path:Lstart-end` plus the verbatim lines), with: the failing gate output, the smallest input that shows it, the value the test asserts, the value the spec gives and how it follows from the spec. Finish every other test, then report `blocked`.
 - The spec and this sub-plan disagree: the same file, titled `Plan conflict`, then report `blocked`.
 - After about 30 tool calls, or two failed attempts at the same step: write the handoff (done, half-done, root causes, what's left, gate state), commit work in progress as `wip(SP-NN)`, report.
 ```
@@ -130,7 +130,7 @@ What this sub-plan leaves alone.
 updated: YYYY-MM-DD
 ---
 # <Feature> status
-- **Stage:** grilling | planning | approved | implementing | final review | awaiting merge | done
+- **Stage:** grilling | grilled | planning | approved | implementing | final review | awaiting merge | done
 - **Sub-plans:** SP-01 merged, SP-02 green, ...
 - **Next:** ...
 - **Blocked / owner needed:** ...

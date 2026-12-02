@@ -9,11 +9,11 @@ model: opus
 
 Write the plan for an engineer who has never seen this codebase or this conversation. They write good code once they know the exact interface and the exact test. What they cannot know is what you decided: files, names and signatures, the spec's values, which tests prove each deliverable. A plan is that set of decisions and nothing more. A plan longer than the code it describes has written the code instead.
 
-Reference: [layout, templates, gate and branches](reference/layout.md), [roles and test integrity](reference/roles.md), [project notes](reference/project-notes.md). The project notes and repo rules override the first two. The frontmatter `model` covers only the first turn: if planning will span turns (owner review), ask the owner to run `/model opus`.
+Reference: [layout, templates, gate and branches](reference/layout.md), [roles and test integrity](reference/roles.md), [project notes](reference/project-notes.md), [evidence and claims](reference/evidence.md). The project notes and repo rules override the first two. The frontmatter `model` covers only the first turn: if planning will span turns (owner review), ask the owner to run `/model opus`.
 
 ## Steps
 
-1. **Find the spec.** A `SPEC.md` from `/grill-to-plan`, a design doc, or a ticket with acceptance criteria. Done when every requirement has a `verify` kind and decided failure behavior. A `test` requirement names an input and an expected result; the other kinds are `owner check` and `review`. List each requirement that falls short and ask the owner, or run `/grill-to-plan`.
+1. **Find the spec.** A `SPEC.md` from `/grill-the-plan`, a design doc, or a ticket with acceptance criteria. Done when every requirement has a `verify` kind and decided failure behavior. A `test` requirement names an input and an expected result; the other kinds are `owner check` and `review`. List each requirement that falls short and ask the owner, or run `/grill-the-plan`.
 
 2. **Open the plan folder** from the layout, and the private area. Copy `${CLAUDE_SKILL_DIR}/scripts/testlock.sh` into its `scripts/`, so the plan carries its own lock tool. Write `STATUS.md` at stage `planning`. Link or copy the spec into `SPEC.md`.
 
@@ -55,9 +55,11 @@ Reference: [layout, templates, gate and branches](reference/layout.md), [roles a
 
    Done when a full pass finds nothing.
 
-10. **Cold read.** Dispatch one Haiku cold reader on the riskiest Haiku sub-plan, with only that sub-plan, `PLAN.md` and `SPEC.md`. Fix every guess it lists that would change a file, a signature or an assertion. The other sub-plans get their cold read from the test author's guess list during `/implement`.
+10. **Verify the plan's claims.** Add every fact the plan rests on to `findings/CLAIMS.md`: paths, commands, signatures it consumes, report locations. Run the verification sweep (evidence.md) and `check-evidence.sh`. A refuted claim is fixed in the plan before the cold read.
 
-11. **Hand off.** Choose execution. Every `kind: code` sub-plan gets a separate test author agent. **Native** (this session implements) is allowed for `kind: docs` and `kind: config`, and for code only when the plan has at most 2 sub-plans with no interface between them and the repo lets the main session write code. Otherwise use **subagent-driven**. Write the choice into `PLAN.md`.
+11. **Cold read.** Dispatch one Haiku cold reader on the riskiest Haiku sub-plan, with only that sub-plan, `PLAN.md` and `SPEC.md`. Fix every guess it lists that would change a file, a signature or an assertion. The other sub-plans get their cold read from the test author's guess list during `/implement`.
+
+12. **Hand off.** Choose execution. Every `kind: code` sub-plan gets a separate test author agent. **Native** (this session implements) is allowed for `kind: docs` and `kind: config`, and for code only when the plan has at most 2 sub-plans with no interface between them and the repo lets the main session write code. Otherwise use **subagent-driven**. Write the choice into `PLAN.md`.
 
     Then give the owner the following, plus any project-notes lines you propose:
     - the plan path;

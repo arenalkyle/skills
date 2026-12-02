@@ -1,6 +1,6 @@
 # Roles, models and test integrity
 
-Shared by `/grill-to-plan`, `/planning` and `/implement`. Pass `model` on every Agent call. The models are Opus, Sonnet and Haiku. Gate, lock and branch mechanics live in [layout.md](layout.md).
+Shared by `/grill-the-plan`, `/planning` and `/implement`. Pass `model` on every Agent call. Every finding, verdict, dispute and review item that rests on a file uses the evidence format in [evidence.md](evidence.md); the orchestrator runs `check-evidence.sh` on it and rejects items that fail. The models are Opus, Sonnet and Haiku. Gate, lock and branch mechanics live in [layout.md](layout.md).
 
 ## Who does what
 
@@ -31,7 +31,7 @@ These defenses stop accidental and lazy edits by cooperative agents, not a deter
 
 ## Reviewer checklist
 
-Read the diff with `git diff <base_sha>...HEAD`, and open whole files only where a hunk needs them. Report one list, most serious first. Each item gives `path:line`, the rule id or spec section, the problem, and the fix. Leave out praise, and don't restate the diff.
+Read the diff with `git diff <base_sha>...HEAD`, and open whole files only where a hunk needs them. Report one list, most serious first. Each item gives the rule id or spec section, the problem, the fix, and evidence in the evidence.md format (`path:Lstart-end` and the verbatim lines) for both the code and the rule it breaks. Leave out praise, and don't restate the diff.
 
 1. **Spec.** Each requirement of the sub-plan is met, and nothing outside its scope was added.
 2. **Standards.** Read the project's standards file for each domain the diff touches. Cite the rule id where the project uses them. Skip rules that CI already enforces.
