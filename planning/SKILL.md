@@ -30,13 +30,13 @@ Reference: [layout, templates, gate and branches](reference/layout.md), [roles a
    Pick the smallest design that meets the spec, and name one rejected alternative. Put the answers under `## Design` in `PLAN.md`, together with the header, Global Constraints (exact values copied from the spec) and the file map. A design that contradicts the project's design doc or ADRs stops for the owner.
 
 5. **Cut sub-plans.** Each one is a deliverable a reviewer could reject while approving its neighbor.
-   - **Size by context.** Aim for about 15% of the implementer's context, 20% at most. Fold setup, config and docs into the sub-plan whose deliverable needs them.
+   - **Size by counts.** At most about 5 files touched, 8 visible tests and 300 changed lines per sub-plan. That keeps the implementer at roughly 15% of its context; agents can't measure a percentage, but they can count. Fold setup, config and docs into the sub-plan whose deliverable needs them.
    - **Kind.** Any change to production source is `kind: code` and has at least one visible test.
    - **Bugs.** One sub-plan per root cause. The sub-plan states the reproduction (command, input, observed result) and the root cause in 1-2 sentences. Its first visible test reproduces the bug and fails on an assertion. The fix is the smallest change the root cause needs.
    - **Seams at interfaces.** Where two sub-plans meet, the exact signature appears in both Interfaces blocks.
    - **Model** from roles.md. **Depends on** only what it consumes, so independent sub-plans can run in parallel.
    - **Lock scope.** The test files, plus the shared fixtures and test config those tests rely on.
-   - **Tickets.** Where the repo uses tickets, create one per sub-plan with its `model` field and fill in `ticket:`.
+   - **Tickets.** Where the project uses tickets, create one per sub-plan as the notes say, and fill in `ticket:`. Record `model` in the ticket only if the ticket tool supports it; the sub-plan frontmatter is the source of truth.
 
    Done when every template section holds decisions, not placeholders.
 
