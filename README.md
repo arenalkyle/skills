@@ -11,7 +11,7 @@ Personal Claude Code skills, used in every project.
 
 `planning/scripts/plan-lint` checks plan folders and agent reports deterministically: evidence quotes, structure, factual findings and size caps.
 
-Each project keeps its own conventions (plans root, tickets, gate commands, test report formats) in its project notes. See [planning/reference/project-notes.md](planning/reference/project-notes.md).
+Defaults: no ticket system, no commits, no PRs, no worktrees (sub-plans run one at a time); the top model tier is whatever you plan with (Opus or Sonnet). Agents are read-only outside their own files, make no network calls beyond package installs, and never read or print secrets. Each project overrides the defaults in its project notes. See [planning/reference/project-notes.md](planning/reference/project-notes.md).
 
 ## Install
 

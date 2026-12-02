@@ -2,14 +2,13 @@
 name: planning
 description: Turn a settled spec into a plan folder of self-contained sub-plans, each one a sub-agent can build test-first, ready for /implement.
 disable-model-invocation: true
-model: opus
 ---
 
 # planning
 
 Write the plan for an engineer who has never seen this codebase or this conversation. They write good code once they know the exact interface and the exact test. What they cannot know is what you decided: files, names and signatures, the spec's values, which tests prove each deliverable. A plan is that set of decisions and nothing more. A plan longer than the code it describes has written the code instead.
 
-Reference: [layout, templates, gate and branches](reference/layout.md), [roles and test integrity](reference/roles.md), [project notes](reference/project-notes.md), [evidence and claims](reference/evidence.md). The project notes and repo rules override the first two. The frontmatter `model` covers only the first turn: if planning will span turns (owner review), ask the owner to run `/model opus`.
+Reference: [layout, templates, gate and branches](reference/layout.md), [roles and test integrity](reference/roles.md), [project notes](reference/project-notes.md), [evidence and claims](reference/evidence.md). The project notes and repo rules override the first two. Plan on the top tier (roles.md): the session model, Opus or Sonnet as the project notes say.
 
 ## Steps
 
@@ -36,7 +35,6 @@ Reference: [layout, templates, gate and branches](reference/layout.md), [roles a
    - **Seams at interfaces.** Where two sub-plans meet, the exact signature appears in both Interfaces blocks.
    - **Model** from roles.md. **Depends on** only what it consumes, so independent sub-plans can run in parallel.
    - **Lock scope.** The test files, plus the shared fixtures and test config those tests rely on.
-   - **Tickets.** Where the project uses tickets, create one per sub-plan as the notes say, and fill in `ticket:`. Record `model` in the ticket only if the ticket tool supports it; the sub-plan frontmatter is the source of truth.
 
    Done when every template section holds decisions, not placeholders.
 
@@ -59,7 +57,7 @@ Reference: [layout, templates, gate and branches](reference/layout.md), [roles a
 
 11. **Cold read.** Dispatch one Haiku cold reader on the riskiest Haiku sub-plan, with only that sub-plan, `PLAN.md` and `SPEC.md`. Fix every guess it lists that would change a file, a signature or an assertion. The other sub-plans get their cold read from the test author's guess list during `/implement`.
 
-12. **Hand off.** Choose execution. Every `kind: code` sub-plan gets a separate test author agent. **Native** (this session implements) is allowed for `kind: docs` and `kind: config`, and for code only when the plan has at most 2 sub-plans with no interface between them and the repo lets the main session write code. Otherwise use **subagent-driven**. Write the choice into `PLAN.md`.
+12. **Hand off.** Write the execution line in `PLAN.md` from the project notes (isolation, commits, PRs). Run `plan-lint` on the plan folder until it passes.
 
     Then give the owner the following, plus any project-notes lines you propose:
     - the plan path;

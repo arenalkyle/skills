@@ -2,14 +2,13 @@
 name: grill-the-plan
 description: Grill a new idea or an existing plan until every requirement is testable and every fact it rests on is verified with quoted evidence, then stop, ready for /planning.
 disable-model-invocation: true
-model: opus
 ---
 
 # grill-the-plan
 
 Map the idea or plan as a **decision tree**: each decision unlocks the decisions that depend on it. Grill it in rounds until the spec is **testable**. Then verify every fact it rests on before anyone plans on top of it. Finding facts is your job and the verifiers'; making decisions is the owner's job. Each answer becomes a decision file as soon as it is given, so nothing lives only in chat.
 
-Reference: [layout](../planning/reference/layout.md), [roles](../planning/reference/roles.md), [project notes](../planning/reference/project-notes.md), [evidence and claims](../planning/reference/evidence.md). Run in the main session, because the owner answers every round. The frontmatter `model` covers only the first turn, so unless the session is already on Opus, ask the owner to run `/model opus` before round 1.
+Reference: [layout](../planning/reference/layout.md), [roles](../planning/reference/roles.md), [project notes](../planning/reference/project-notes.md), [evidence and claims](../planning/reference/evidence.md). Run in the main session, because the owner answers every round. Grill on the top tier (roles.md): the session model, Opus or Sonnet as the project notes say.
 
 ## Modes
 
@@ -21,7 +20,7 @@ Reference: [layout](../planning/reference/layout.md), [roles](../planning/refere
 1. **Open.**
    - If you don't know which repo the work changes, make that round 1's only question.
    - Read that repo's project notes for its plans root, decision log, writing style and git rules.
-   - Create the plan's branch or worktree as the notes say, and move the ticket to its in-progress status if there is one.
+   - Create a branch or worktree only if the project notes ask for one. Update a ticket only if the notes name a ticket and how to update it.
    - In New mode, use a working slug and rename the folder after round 1, then write the idea in the owner's words at the top of `SPEC.md`.
    - Set the stage to `grilling`.
 
@@ -80,7 +79,7 @@ Reference: [layout](../planning/reference/layout.md), [roles](../planning/refere
 
 ## Delegated grilling
 
-When the owner hands the decisions to you, dispatch one Opus proxy agent and keep it for the whole session (continue it with SendMessage). Its brief:
+When the owner hands the decisions to you, dispatch one top-tier proxy agent and keep it for the whole session (continue it with SendMessage). Its brief:
 - `SPEC.md`, `findings/`, `CLAIMS.md` and the project notes;
 - "Argue for the owner's long-term interest, and challenge each recommendation you disagree with. You may propose amendments to standards docs; flag ADR amendments for the owner. Give evidence in the evidence format."
 

@@ -37,8 +37,8 @@ Create a folder only when something goes in it.
 **Spec:** SPEC.md (or path). Executors read both.
 **Architecture:** 2-3 sentences.
 **Tech stack:** key languages, libraries, test tools.
-**Gate:** `<absolute plan path>/scripts/gate.sh SP-NN red|green`, run from the sub-plan's worktree root.
-**Execution:** subagent-driven | native, and why in one line.
+**Gate:** `<absolute plan path>/scripts/gate.sh SP-NN red|green`, run from the checkout root.
+**Execution:** isolation, commits and PRs from the project notes, in one line.
 **Review Focus:** kept in the private area (count: N).
 
 ## Global Constraints
@@ -48,7 +48,7 @@ One line each, exact values copied from the spec. Every sub-plan inherits these.
 | Path | Responsibility | Sub-plans |
 
 ## Sub-plans
-| ID | Title | Kind | Model | Depends on | Ticket |
+| ID | Title | Kind | Model | Depends on |
 ```
 
 ## Sub-plan (`sub-plans/SP-NN-<slug>.md`)
@@ -63,11 +63,8 @@ kind: code | docs | config      # any change to production source is code
 repo: <repo>                    # the repo this sub-plan changes; the gate runs there
 model: haiku | sonnet
 depends_on: [SP-..]
-ticket:                         # when the project uses tickets
-branch: <branch>
-base_sha:                       # orchestrator, when the sub-plan starts
-red_sha:                        # orchestrator, HEAD after each lock
-status: todo | red | locked | green | reviewed | done | merged | blocked
+base_sha:                       # orchestrator, HEAD when the sub-plan starts
+status: todo | red | locked | green | reviewed | done | blocked
 ---
 ## Goal
 One sentence: the deliverable a reviewer can approve or reject alone.
@@ -89,15 +86,15 @@ Exact paths and sections: SPEC.md sections, decisions, the one existing file who
 Visible tests, each: name, assertions with the spec's exact values (formula results computed by the planner), spec reference. At least one for `kind: code`. `kind: docs` lists checks (Vale, links, id lint); `kind: config` a load or validation test, or a check command.
 
 ## Steps
-- [ ] The project's required first commit, if any (for example, a read-back).
+- [ ] The project's required first step, if any (for example, a read-back).
 - [ ] One action each, ending on a checkable result: a command and the output that means it passed.
 - [ ] Last: `gate.sh SP-NN green` prints its PASS line.
 
 ## Gate
-`<absolute plan path>/scripts/gate.sh SP-NN green` from the worktree root, and what green looks like.
+`<absolute plan path>/scripts/gate.sh SP-NN green` from the checkout root, and what green looks like.
 
 ## Report
-Commit `feat(SP-NN): <title>`, then report: the gate output tail, the commit sha, and any guesses you made. Leave `status` to the orchestrator.
+Report the gate output tail, the files you changed, and any guesses you made. Don't commit, and leave `status` to the orchestrator.
 
 ## Out of scope
 What this sub-plan leaves alone.
@@ -105,7 +102,7 @@ What this sub-plan leaves alone.
 ## Stop and report when
 - A locked test looks wrong. Write `findings/DISPUTE-SP-NN-<n>.md`, citing the test and the spec in the evidence format (`path:Lstart-end` plus the verbatim lines), with: the failing gate output, the smallest input that shows it, the value the test asserts, the value the spec gives and how it follows from the spec. Finish every other test, then report `blocked`.
 - The spec and this sub-plan disagree: the same file, titled `Plan conflict`, then report `blocked`.
-- After about 30 tool calls, or two failed attempts at the same step: write the handoff (done, half-done, root causes, what's left, gate state), commit work in progress as `wip(SP-NN)`, report.
+- After about 30 tool calls, or two failed attempts at the same step: write the handoff (done, half-done, root causes, what's left, gate state), report.
 ```
 
 ## tests/TEST-PLAN.md
@@ -134,19 +131,19 @@ updated: YYYY-MM-DD
 ---
 # <Feature> status
 - **Stage:** grilling | grilled | planning | approved | implementing | final review | awaiting merge | done
-- **Sub-plans:** SP-01 merged, SP-02 green, ...
+- **Sub-plans:** SP-01 done, SP-02 green, ...
 - **Next:** ...
 - **Blocked / owner needed:** ...
 ```
-The repo's own `STATUS.md` and tickets get one pointer line to this file, not a copy.
+The repo's own `STATUS.md` gets one pointer line to this file, not a copy.
 
 ## gate.sh
 
-`<plan>/scripts/gate.sh SP-NN red|green`, run from the worktree root, exit non-zero on any failure. It finds its plan folder from its own path, reads `repo`, `kind`, `base_sha` and `red_sha` from the sub-plan's frontmatter, runs each package's own test script (never a bare runner that picks up unrelated projects), and calls `<plan>/scripts/testlock.sh` with the plan's absolute path. Commands and report formats come from the project notes.
+`<plan>/scripts/gate.sh SP-NN red|green`, run from the checkout root, exit non-zero on any failure. It finds its plan folder from its own path, reads `repo`, `kind` and `base_sha` from the sub-plan's frontmatter, runs each package's own test script (never a bare runner that picks up unrelated projects), and calls `<plan>/scripts/testlock.sh` with the plan's absolute path. Commands and report formats come from the project notes.
 
 - **red:** builds, runs the sub-plan's visible tests, and passes only when every TEST-PLAN test name for the sub-plan appears in the runner's report, and each `Red: fails` test fails on an assertion (not a compile error or missing symbol) while each `Red: passes` test passes.
 - **green:** in order:
-  1. `testlock.sh verify` and `testlock.sh guard <plan> SP-NN <red_sha>`;
+  1. `testlock.sh verify <plan> SP-NN` (and `guard`, only where the project commits during work);
   2. the build, every test suite and lint;
   3. every TEST-PLAN test name for the sub-plan shows as passed in the runner's report (exit code alone doesn't count);
   4. no new skip, ignore, only or disabled markers since `base_sha`;
@@ -156,8 +153,6 @@ The repo's own `STATUS.md` and tickets get one pointer line to this file, not a 
 
 Before every gate run the orchestrator compares `testlock.sh fingerprint <plan> SP-NN` with its line in `fingerprints.txt`. A mismatch means the gate, lock or allow list was edited: stop and report.
 
-## Branches
+## Isolation, commits and PRs
 
-- **Project with one PR per ticket:** one sub-plan = one ticket = one branch, with a draft PR opened at red. A sub-plan is ready when every `depends_on` is `merged` (the owner merged it), or it stacks on its dependency's branch and is retargeted after the merge.
-- **Elsewhere:** an integration branch `plan/<slug>`, which the orchestrator creates from `main` in its own worktree before the first sub-plan starts. Each sub-plan branches from its tip when it starts. When a sub-plan is `done`, the orchestrator merges it with `--no-ff` in that worktree, reruns the sub-plan's green gate there, and marks it `merged`. Ready means every `depends_on` is `merged`. One PR from `plan/<slug>` at the end.
-- **Any rebase or retarget** changes commit ids: the orchestrator relocks, sets `red_sha` to the new HEAD, and records a new fingerprint.
+These come from the project notes (defaults: no worktrees, no commits, no PRs). Without worktrees, sub-plans run one at a time in the current checkout, and locks are content hashes, so nothing needs a commit. With worktrees, each sub-plan works in its own worktree and is merged into the plan branch when it's `done`. Any rebase changes the files' history but not their hashes: relock only when a locked file's content changed.
