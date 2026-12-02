@@ -9,6 +9,8 @@ Personal Claude Code skills, used in every project.
 | `/implement` | Builds an approved plan, one sub-plan at a time: red tests, test review, locked tests, green code, gate, review. |
 | `/chief-alone`, `/chief-together` | Chief-of-staff modes for running several tickets through sub-agents. |
 
+`planning/scripts/plan-lint` checks plan folders and agent reports deterministically: evidence quotes, structure, factual findings and size caps.
+
 Each project keeps its own conventions (plans root, tickets, gate commands, test report formats) in its project notes. See [planning/reference/project-notes.md](planning/reference/project-notes.md).
 
 ## Install

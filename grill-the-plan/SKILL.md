@@ -65,7 +65,7 @@ Reference: [layout](../planning/reference/layout.md), [roles](../planning/refere
 
    Leave questions only an implementer faces to the implementer; they don't block stopping. The owner can call stop at any point: what remains becomes `open`, with your recommended defaults.
 
-6. **Verify.** Run the verification sweep in evidence.md over every `unverified` claim, then `check-evidence.sh` on `CLAIMS.md`. A `refuted` or `unclear` claim reopens the decisions that need it: go back to step 4 for those decisions only. Done when no claim is `unverified`, `check-evidence.sh` passes, and every reopened decision has been re-decided.
+6. **Verify.** Run the verification sweep in evidence.md over every `unverified` claim, then `plan-lint` on the plan folder. A `refuted` or `unclear` claim reopens the decisions that need it: go back to step 4 for those decisions only. Done when no claim is `unverified`, `plan-lint` passes, and every reopened decision has been re-decided.
 
 7. **Close.**
    - Draft an ADR in `adrs/` for each decision that's hard to reverse or crosses repos, in the repo's ADR format. They stay drafts until the owner approves them.

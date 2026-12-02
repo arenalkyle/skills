@@ -6,7 +6,7 @@ Shared by `/grill-the-plan`, `/planning` and `/implement`. One plan, one folder.
 
 `<plans-root>/<YYYY-MM-DD>-<slug>/`. `<plans-root>` comes from the project notes. When the project already has a home for plans or decisions, write there and link it from this folder; one log per thing.
 
-**One plan checkout.** The plan folder is read and written in one checkout only (the repo's main checkout, or the docs repo's). Every agent gets its absolute path; worktrees never hold their own copy. Agents write only `findings/`; the orchestrator writes everything else.
+**One plan checkout.** The plan folder lives in one checkout only: wherever the project notes put it (a main checkout, or a plan worktree). Every agent gets its absolute path; worktrees never hold their own copy. Agents write only `findings/`; the orchestrator writes everything else.
 
 **Private area:** `~/.claude/plans-private/<plan-slug>/`, where `<plan-slug>` is the plan folder's name including the date. It holds `REVIEW-FOCUS.md`, `holdout/SP-NN/<repo path>` and `fingerprints.txt` (one line `SP-NN <hash>` per sub-plan, replaced in place). Planner, orchestrator, reviewers and arbiter use it; implementer briefs leave it out.
 
@@ -60,6 +60,7 @@ The whole brief for one agent with no access to this conversation. It cites path
 id: SP-NN
 title: <deliverable>
 kind: code | docs | config      # any change to production source is code
+repo: <repo>                    # the repo this sub-plan changes; the gate runs there
 model: haiku | sonnet
 depends_on: [SP-..]
 ticket:                         # when the project uses tickets
@@ -78,7 +79,7 @@ Exact paths and sections: SPEC.md sections, decisions, the one existing file who
 - Create: `path`
 - Modify: `path:lines`
 - Test: `path`
-- Lock: test files plus the shared fixtures and test config these tests rely on
+- Lock: the files `testlock.sh` freezes after the test review: these test files, plus the shared fixtures and test config they rely on. A file another sub-plan already locks is not locked again; this sub-plan adds its tests in its own test file, or depends on that sub-plan.
 
 ## Interfaces
 - Consumes: exact signatures from earlier sub-plans.
@@ -88,7 +89,9 @@ Exact paths and sections: SPEC.md sections, decisions, the one existing file who
 Visible tests, each: name, assertions with the spec's exact values (formula results computed by the planner), spec reference. At least one for `kind: code`. `kind: docs` lists checks (Vale, links, id lint); `kind: config` a load or validation test, or a check command.
 
 ## Steps
+- [ ] The project's required first commit, if any (for example, a read-back).
 - [ ] One action each, ending on a checkable result: a command and the output that means it passed.
+- [ ] Last: `gate.sh SP-NN green` prints its PASS line.
 
 ## Gate
 `<absolute plan path>/scripts/gate.sh SP-NN green` from the worktree root, and what green looks like.
@@ -108,9 +111,9 @@ What this sub-plan leaves alone.
 ## tests/TEST-PLAN.md
 
 ```markdown
-| Requirement (SPEC.md §) | Verify | Test name | Sub-plan |
+| Requirement (SPEC.md §) | Verify | Test name | Red | Sub-plan |
 ```
-`Verify` is `test`, `owner check` or `review`. Every requirement has a row. Holdout tests are listed only in the private `REVIEW-FOCUS.md`.
+`Verify` is `test`, `owner check` or `review`. `Red` is `fails` (the default) or `passes`, for a characterization test that already passes before the change; the gate reads it, and the reviewer approves each `passes`. Every requirement has a row. Holdout tests are listed only in the private `REVIEW-FOCUS.md`.
 
 ## decisions/NNN-<slug>.md
 
@@ -139,9 +142,9 @@ The repo's own `STATUS.md` and tickets get one pointer line to this file, not a 
 
 ## gate.sh
 
-`<plan>/scripts/gate.sh SP-NN red|green`, run from the worktree root, exit non-zero on any failure. It finds its plan folder from its own path, reads `kind`, `base_sha` and `red_sha` from the sub-plan's frontmatter, and calls `<plan>/scripts/testlock.sh` with the plan's absolute path. Commands and report formats come from the project notes.
+`<plan>/scripts/gate.sh SP-NN red|green`, run from the worktree root, exit non-zero on any failure. It finds its plan folder from its own path, reads `repo`, `kind`, `base_sha` and `red_sha` from the sub-plan's frontmatter, runs each package's own test script (never a bare runner that picks up unrelated projects), and calls `<plan>/scripts/testlock.sh` with the plan's absolute path. Commands and report formats come from the project notes.
 
-- **red:** builds, runs the sub-plan's visible tests, and passes only when every TEST-PLAN test name for the sub-plan appears in the runner's report and fails on an assertion (not a compile error or missing symbol).
+- **red:** builds, runs the sub-plan's visible tests, and passes only when every TEST-PLAN test name for the sub-plan appears in the runner's report, and each `Red: fails` test fails on an assertion (not a compile error or missing symbol) while each `Red: passes` test passes.
 - **green:** in order:
   1. `testlock.sh verify` and `testlock.sh guard <plan> SP-NN <red_sha>`;
   2. the build, every test suite and lint;

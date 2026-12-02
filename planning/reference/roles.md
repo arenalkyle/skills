@@ -1,6 +1,6 @@
 # Roles, models and test integrity
 
-Shared by `/grill-the-plan`, `/planning` and `/implement`. Pass `model` on every Agent call. Every finding, verdict, dispute and review item that rests on a file uses the evidence format in [evidence.md](evidence.md); the orchestrator runs `check-evidence.sh` on it and rejects items that fail. The models are Opus, Sonnet and Haiku. Gate, lock and branch mechanics live in [layout.md](layout.md).
+Shared by `/grill-the-plan`, `/planning` and `/implement`. Pass `model` on every Agent call. Every finding, verdict, dispute and review item that rests on a file uses the evidence format in [evidence.md](evidence.md); the orchestrator runs `plan-lint` on it and rejects items that fail. The models are Opus, Sonnet and Haiku. Gate, lock and branch mechanics live in [layout.md](layout.md).
 
 ## Who does what
 
@@ -22,7 +22,7 @@ Every implementer reads the project's standards files for the domains its sub-pl
 ## Keeping tests honest
 
 1. **Separate authors.** For every `kind: code` sub-plan, the test author and the implementer are different agents.
-2. **Red for the right reason.** Stubs carry the real signatures, return a typed placeholder the assertions can run against (zero, empty string, empty collection, an object with placeholder fields), and are marked `STUB(SP-NN)`. A stub that throws fails the red gate. The test author runs `gate.sh SP-NN red` until it passes. A test that passes against the stub needs the reviewer's approval to stay. The red commit `test(SP-NN): red` lists each test with its failure line.
+2. **Red for the right reason.** Stubs carry the real signatures, return a typed placeholder the assertions can run against (zero, empty string, empty collection, an object with placeholder fields), and are marked `STUB(SP-NN)`. A stub that throws fails the red gate. The test author runs `gate.sh SP-NN red` until it passes. A test that passes against the stub is marked `Red: passes` in TEST-PLAN.md and needs the reviewer's approval. The red commit `test(SP-NN): red` lists each test with its failure line.
 3. **Review, then lock.** The reviewer checks that each assertion from the sub-plan's Tests section appears with its exact value, that tests use real collaborators where the repo's rules ask, and that the unit under test isn't mocked. Fixes go back to the test author while the tests are unlocked. Then the orchestrator locks the sub-plan's Lock paths, sets `red_sha` to HEAD and records the fingerprint.
 4. **Holdout.** After the implementer reports green, the reviewer copies `holdout/SP-NN/` from the private area into the repo and commits `test(SP-NN): holdout`. The orchestrator immediately adds those files to the lock and moves `red_sha` to HEAD. Code that passes the visible tests but fails the holdouts was fitted to the tests, not to the spec.
 5. **Evidence over verdicts.** A review counts only with one line per Tests item and per Global Constraint, each citing file:line, on top of the Reviewer checklist.

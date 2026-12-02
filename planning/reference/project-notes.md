@@ -4,6 +4,7 @@ The skills are global; each project's conventions live with the project. Find th
 
 | Topic | What the notes say | Default |
 |---|---|---|
+| Workspace root | the directory evidence paths are relative to (plan-lint's `<root>`) | the repo root |
 | Plans root | where plan folders go | `docs/plans/` in the repo the plan changes |
 | Decision log | where decisions go, and their format | `decisions/NNN-<slug>.md` in the plan folder |
 | ADRs | the folder, numbering and template | `adrs/` drafts in the plan folder |

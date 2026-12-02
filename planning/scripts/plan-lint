@@ -1,0 +1,302 @@
+#!/usr/bin/env python3
+"""Deterministic checks for plan folders and agent reports. Every problem prints as
+CODE path:line: message -- fix: ...   and the exit code is 1 when any error remains.
+
+  plan-lint <plan-dir> <root> [--fix-lines]   check a whole plan folder
+  plan-lint file <file.md> <root> [--fix-lines]  check one report (review, dispute, verifier output)
+
+<root> is the workspace root that evidence paths are relative to.
+--fix-lines rewrites a citation's line range when its quote moved and is found exactly once in the file.
+"""
+import os, re, sys, datetime
+
+CAPS = {  # prose words, not counting quotes and code blocks
+    'decision': 250, 'claim': 60, 'finding': 500, 'subplan': 1000, 'status': 150,
+    'plan': 1500, 'spec': 2500, 'review': 800, 'dispute': 400, 'report': 800,
+}
+MAX_QUOTE_LINES = 12
+STAGES = {'grilling', 'grilled', 'planning', 'approved', 'implementing', 'final review', 'awaiting merge', 'done'}
+CLAIM_STATES = {'unverified', 'confirmed', 'refuted', 'unclear', 'judgment'}
+SP_KEYS = {'id', 'title', 'kind', 'repo', 'model', 'depends_on', 'status'}
+SP_KINDS = {'code', 'docs', 'config'}
+SP_MODELS = {'haiku', 'sonnet', 'opus'}
+SP_STATES = {'todo', 'red', 'locked', 'green', 'reviewed', 'done', 'merged', 'blocked'}
+SP_SECTIONS = ['Goal', 'Read first', 'Files', 'Interfaces', 'Tests', 'Steps', 'Gate', 'Report', 'Out of scope', 'Stop and report when']
+
+CITE = re.compile(r'`([^`\s]+?\.[A-Za-z0-9]+):L(\d+)(?:-(\d+))?`')
+NEAR_MISS = [
+    (re.compile(r'(?<![`\w])[\w./-]+\.(?:md|ts|js|java|kt|kts|json|ya?ml|sh|py|cjs|mjs|toml|gradle):\d+(?:-\d+)?\b'), 'line number without `L`, or not in backticks'),
+    (re.compile(r'[\w./-]+\.\w+#L\d+'), 'GitHub-style #L anchor'),
+    (re.compile(r'`[^`\s]+\.\w+:L\d+-L\d+`'), 'range written L25-L30; write L25-30'),
+    (re.compile(r'\b(?:line|lines|ln)\s+\d+\b', re.I), 'prose line reference'),
+]
+PLACEHOLDER = re.compile(r'\b(TBD|TODO|FIXME|XXX)\b|^\s*\.\.\.\s*$|lorem ipsum', re.I)
+
+errors = warnings = 0
+fix = '--fix-lines' in sys.argv
+args = [a for a in sys.argv[1:] if a != '--fix-lines']
+
+
+def report(code, path, line, msg, hint, warn=False):
+    global errors, warnings
+    if warn: warnings += 1
+    else: errors += 1
+    print(f"{code} {path}:{line}: {msg} -- fix: {hint}")
+
+
+def norm(s):
+    return ' '.join(s.split())
+
+
+def prose_lines(lines):
+    """Yield (lineno, text) outside code fences and quote lines."""
+    fence = False
+    for n, l in enumerate(lines, 1):
+        if l.lstrip().startswith('```'):
+            fence = not fence; continue
+        if fence or l.startswith('>'):
+            continue
+        yield n, l
+
+
+def words(lines):
+    return sum(len(re.sub(r'`[^`]*`', 'x', l).split()) for _, l in prose_lines(lines))
+
+
+def check_evidence(path, root, lines):
+    """Validate every citation; return the (possibly re-anchored) lines."""
+    out = list(lines); i = 0; changed = False
+    for n, l in prose_lines(lines):
+        if CITE.search(l):
+            continue
+        for rx, why in NEAR_MISS:
+            if rx.search(l):
+                report('E101', path, n, f'malformed citation ({why})', 'cite as `path/file.ext:Lstart-end` in backticks, then quote the lines with "> "'); break
+    while i < len(lines):
+        m = CITE.search(lines[i]) if not lines[i].startswith('>') else None
+        if not m:
+            i += 1; continue
+        cl = i; fpath, a = m.group(1), int(m.group(2)); b = int(m.group(3) or a)
+        j = i + 1; quote = []
+        while j < len(lines) and lines[j].startswith('>'):
+            quote.append(lines[j][1:].strip()); j += 1
+        i = j
+        if not quote:
+            report('E102', path, cl + 1, f'citation {fpath}:L{a}-{b} has no quote', 'add the verbatim cited lines below it, each starting with "> "'); continue
+        if len(quote) > MAX_QUOTE_LINES:
+            report('E103', path, cl + 1, f'quote is {len(quote)} lines (max {MAX_QUOTE_LINES})', 'quote only the lines the claim relies on')
+        full = fpath if os.path.isabs(fpath) else os.path.join(root, fpath)
+        if not os.path.isfile(full):
+            report('E104', path, cl + 1, f'no such file {fpath} (relative to {root})', 'use the path from the workspace root, with its extension'); continue
+        src = open(full, encoding='utf-8', errors='replace').read().splitlines()
+        q = norm(' '.join(quote))
+        if 1 <= a <= b <= len(src) and q in norm(' '.join(src[a - 1:b])):
+            continue
+        # quote moved or never existed: search for it
+        k = len(quote); hits = [s for s in range(len(src)) if q in norm(' '.join(src[s:s + k + 2]))]
+        hits = [s for s in hits if q in norm(' '.join(src[s:s + k]))] or hits
+        if len(hits) == 1 and fix:
+            s = hits[0]; na, nb = s + 1, s + k
+            new = f'`{fpath}:L{na}' + (f'-{nb}`' if nb != na else '`')
+            out[cl] = out[cl].replace(m.group(0), new); changed = True
+            print(f"FIXED {path}:{cl + 1}: {fpath}:L{a}-{b} -> L{na}-{nb}")
+        elif len(hits) == 1:
+            s = hits[0]
+            report('E105', path, cl + 1, f'quote moved: found at {fpath}:L{s + 1}-{s + k}, cited L{a}-{b}', 'rerun with --fix-lines, or correct the range')
+        else:
+            report('E106', path, cl + 1, f'quote not found in {fpath} (stale or not verbatim)', 're-read the file and quote its current text exactly; if the fact changed, re-verify the claim')
+    if changed:
+        open(path, 'w', encoding='utf-8').write('\n'.join(out) + '\n')
+    return out
+
+
+def cap(path, lines, kind):
+    w = words(lines)
+    if w > CAPS[kind]:
+        report('B601', path, 1, f'{w} words, cap {CAPS[kind]} for a {kind}', 'cut restatement and filler; move detail to a cited source')
+
+
+def placeholders(path, lines):
+    for n, l in prose_lines(lines):
+        if PLACEHOLDER.search(l):
+            report('B602', path, n, 'placeholder text', 'replace it with the decision, or delete the line')
+
+
+def read(p):
+    return open(p, encoding='utf-8').read().splitlines()
+
+
+def frontmatter(lines):
+    if not lines or lines[0].strip() != '---':
+        return None
+    fm = {}
+    for l in lines[1:]:
+        if l.strip() == '---':
+            return fm
+        m = re.match(r'^([a-z_]+):\s*(.*?)\s*(#.*)?$', l)
+        if m: fm[m.group(1)] = m.group(2)
+    return None
+
+
+def check_claims(path, lines, stage):
+    ids = set(); blocks = []
+    for n, l in enumerate(lines, 1):
+        if l.startswith('### '):
+            m = re.match(r'^### (C-\d{3}) · (\w+)\s*$', l)
+            if not m:
+                report('C201', path, n, 'claim header must be "### C-NNN · <state>"', 'e.g. "### C-007 · confirmed"'); continue
+            if m.group(2) not in CLAIM_STATES:
+                report('C202', path, n, f'unknown state {m.group(2)}', f'use one of {sorted(CLAIM_STATES)}')
+            if m.group(1) in ids:
+                report('C203', path, n, f'duplicate id {m.group(1)}', 'give each claim its own number')
+            ids.add(m.group(1)); blocks.append([n, m.group(1), m.group(2), []])
+        elif blocks:
+            blocks[-1][3].append(l)
+    for n, cid, state, body in blocks:
+        text = '\n'.join(body)
+        for field in ('**Claim:**', '**Needed by:**'):
+            if field not in text:
+                report('C204', path, n, f'{cid} lacks {field}', f'add a {field} line')
+        if state in ('confirmed', 'refuted', 'unclear') and not CITE.search(text) and '```' not in text:
+            report('C205', path, n, f'{cid} is {state} without evidence', 'add **Evidence:** with a citation and verbatim quote, or a command and its output')
+        if state in ('refuted', 'unclear') and '**Note:**' not in text:
+            report('C206', path, n, f'{cid} is {state} without a **Note:**', 'say what the source actually says')
+        if state == 'unverified' and stage not in (None, 'grilling', 'planning'):
+            report('C207', path, n, f'{cid} still unverified at stage {stage}', 'run the verification sweep')
+        claim = re.search(r'\*\*Claim:\*\*(.*)', text)
+        if claim and len(claim.group(1).split()) > CAPS['claim']:
+            report('B601', path, n, f'{cid} claim is over {CAPS["claim"]} words', 'one checkable sentence')
+    return ids
+
+
+def check_decision(path, lines, names):
+    base = os.path.basename(path); num = base[:3]
+    if not lines or not re.match(rf'^# {num}: ', lines[0]):
+        report('D301', path, 1, f'title must start "# {num}: "', 'match the file number')
+    text = '\n'.join(lines)
+    for field in ('**Status:**', '**Decision:**', '**Why:**', '**Affects:**'):
+        if field not in text:
+            report('D302', path, 1, f'missing {field}', f'add a {field} line')
+    m = re.search(r'\*\*Status:\*\*\s*(.*)', text)
+    if m:
+        st = m.group(1)
+        if not re.match(r'^(decided|open \(non-blocking, default: .+\)|superseded by \d{3})\s*$', st):
+            report('D303', path, 1, f'status "{st}" not allowed', 'decided | open (non-blocking, default: ...) | superseded by NNN')
+        s = re.match(r'superseded by (\d{3})', st)
+        if s and not any(x.startswith(s.group(1)) for x in names):
+            report('D304', path, 1, f'superseded by {s.group(1)}, which does not exist', 'point at a real decision')
+    cap(path, lines, 'decision')
+
+
+def check_subplan(path, lines, all_ids):
+    fm = frontmatter(lines)
+    if fm is None:
+        report('S401', path, 1, 'missing frontmatter', 'start with the sub-plan frontmatter from layout.md'); return
+    for k in SP_KEYS - fm.keys():
+        report('S402', path, 1, f'frontmatter lacks {k}', f'add {k}:')
+    expect = os.path.basename(path)[:5]
+    if fm.get('id') and fm['id'] != expect:
+        report('S403', path, 1, f'id {fm["id"]} does not match file name {expect}', 'make them match')
+    for key, allowed in (('kind', SP_KINDS), ('model', SP_MODELS), ('status', SP_STATES)):
+        if fm.get(key) and fm[key] not in allowed:
+            report('S404', path, 1, f'{key}: {fm[key]} not allowed', f'use one of {sorted(allowed)}')
+    for d in re.findall(r'SP-\d{2}', fm.get('depends_on', '')):
+        if d not in all_ids:
+            report('S405', path, 1, f'depends_on {d}, which does not exist', 'point at a real sub-plan')
+    heads = [l[3:].strip() for l in lines if l.startswith('## ')]
+    for s in SP_SECTIONS:
+        if s not in heads:
+            report('S406', path, 1, f'missing section "## {s}"', 'add it from the layout.md template')
+    if fm.get('kind') == 'code':
+        tests = False; inside = False
+        for l in lines:
+            if l.startswith('## '): inside = l[3:].strip() == 'Tests'; continue
+            if inside and l.strip(): tests = True
+        if not tests:
+            report('S407', path, 1, 'kind: code with an empty Tests section', 'list at least one visible test')
+    placeholders(path, lines); cap(path, lines, 'subplan')
+
+
+def check_status(path, lines, plan):
+    fm = frontmatter(lines) or {}
+    upd = fm.get('updated', '')
+    if not re.match(r'^\d{4}-\d{2}-\d{2}$', upd):
+        report('P501', path, 1, 'missing updated: YYYY-MM-DD', 'add it to the frontmatter'); upd = None
+    m = re.search(r'\*\*Stage:\*\*\s*([a-z ]+)', '\n'.join(lines))
+    stage = m.group(1).strip() if m else None
+    if stage not in STAGES:
+        report('P502', path, 1, f'stage "{stage}" not allowed', f'use one of {sorted(STAGES)}')
+    if upd:
+        newest = max(datetime.date.fromtimestamp(os.path.getmtime(os.path.join(d, f)))
+                     for d, _, fs in os.walk(plan) for f in fs if f.endswith('.md'))
+        if datetime.date.fromisoformat(upd) < newest:
+            report('P503', path, 1, f'updated {upd}, but plan files changed on {newest}', 'update STATUS.md to the current state', warn=True)
+    cap(path, lines, 'status')
+    return stage
+
+
+def check_plan_table(path, lines, ids):
+    rows = set(re.findall(r'^\|\s*(SP-\d{2})\s*\|', '\n'.join(lines), re.M))
+    for x in ids - rows:
+        report('P504', path, 1, f'{x} missing from the sub-plan table', 'add its row')
+    for x in rows - ids:
+        report('P505', path, 1, f'table lists {x}, which has no file', 'remove the row or add the sub-plan')
+
+
+def check_finding(path, lines):
+    for n, l in prose_lines(lines):
+        if re.match(r'^\s*(?:[-*]|\d+\.)\s+\S', l) and not (CITE.search(l) or re.search(r'\bC-\d{3}\b', l)):
+            nxt = lines[n] if n < len(lines) else ''
+            if not nxt.startswith('>'):
+                report('F701', path, n, 'statement without evidence', 'add a citation with a quote, or reference a claim (C-NNN)')
+
+
+def lint_plan(plan, root):
+    stage = None
+    sp = os.path.join(plan, 'STATUS.md')
+    if os.path.isfile(sp):
+        stage = check_status(sp, read(sp), plan)
+    else:
+        report('P500', sp, 1, 'missing STATUS.md', 'create it from layout.md')
+    files = [os.path.join(d, f) for d, _, fs in os.walk(plan) for f in fs if f.endswith('.md')]
+    sub_dir = os.path.join(plan, 'sub-plans')
+    ids = {f[:5] for f in os.listdir(sub_dir)} if os.path.isdir(sub_dir) else set()
+    dec_dir = os.path.join(plan, 'decisions')
+    dnames = os.listdir(dec_dir) if os.path.isdir(dec_dir) else []
+    for f in sorted(files):
+        rel = os.path.relpath(f, plan); lines = read(f)
+        lines = check_evidence(f, root, lines)
+        base = os.path.basename(f)
+        if rel == 'findings/CLAIMS.md':
+            check_claims(f, lines, stage)
+        elif rel.startswith('decisions/') and re.match(r'^\d{3}-', base):
+            check_decision(f, lines, dnames)
+        elif rel.startswith('sub-plans/'):
+            check_subplan(f, lines, ids)
+        elif rel.startswith('findings/DISPUTE'):
+            cap(f, lines, 'dispute')
+        elif rel.startswith('findings/'):
+            check_finding(f, lines); cap(f, lines, 'finding')
+        elif rel.startswith('reviews/'):
+            cap(f, lines, 'review')
+        elif rel == 'PLAN.md':
+            check_plan_table(f, lines, ids); placeholders(f, lines); cap(f, lines, 'plan')
+        elif rel == 'SPEC.md':
+            placeholders(f, lines); cap(f, lines, 'spec')
+
+
+def main():
+    if len(args) == 3 and args[0] == 'file':
+        f, root = args[1], args[2]
+        lines = check_evidence(f, root, read(f))
+        kind = 'dispute' if 'DISPUTE' in f else 'review' if 'review' in f.lower() else 'report'
+        cap(f, lines, kind)
+    elif len(args) == 2:
+        lint_plan(args[0], args[1])
+    else:
+        print(__doc__); sys.exit(2)
+    print(f"plan-lint: {errors} error(s), {warnings} warning(s)")
+    sys.exit(1 if errors else 0)
+
+
+main()
