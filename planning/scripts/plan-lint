@@ -18,6 +18,7 @@ MAX_QUOTE_LINES = 12
 STAGES = {'grilling', 'grilled', 'planning', 'approved', 'implementing', 'final review', 'awaiting merge', 'done'}
 CLAIM_STATES = {'unverified', 'confirmed', 'refuted', 'unclear', 'judgment'}
 SP_KEYS = {'id', 'title', 'kind', 'repo', 'model', 'depends_on', 'status'}
+SP_OPTIONAL = {'base_sha'}
 SP_KINDS = {'code', 'docs', 'config'}
 SP_MODELS = {'haiku', 'sonnet', 'opus'}
 SP_STATES = {'todo', 'red', 'locked', 'green', 'reviewed', 'done', 'merged', 'blocked'}
@@ -223,6 +224,8 @@ def check_subplan(path, lines, all_ids):
         report('S401', path, 1, 'missing frontmatter', 'start with the sub-plan frontmatter from layout.md'); return
     for k in SP_KEYS - fm.keys():
         report('S402', path, 1, f'frontmatter lacks {k}', f'add {k}:')
+    for k in fm.keys() - SP_KEYS - SP_OPTIONAL:
+        report('S409', path, 1, f'unknown frontmatter key {k}', 'remove it; layout.md lists the keys')
     expect = os.path.basename(path)[:5]
     if fm.get('id') and fm['id'] != expect:
         report('S403', path, 1, f'id {fm["id"]} does not match file name {expect}', 'make them match')
@@ -233,6 +236,8 @@ def check_subplan(path, lines, all_ids):
         if d not in all_ids:
             report('S405', path, 1, f'depends_on {d}, which does not exist', 'point at a real sub-plan')
     heads = [l[3:].strip() for l in lines if l.startswith('## ')]
+    for h in sorted({h for h in heads if heads.count(h) > 1}):
+        report('S408', path, 1, f'section "## {h}" appears {heads.count(h)} times', 'keep one copy')
     for s in SP_SECTIONS:
         if s not in heads:
             report('S406', path, 1, f'missing section "## {s}"', 'add it from the layout.md template')
