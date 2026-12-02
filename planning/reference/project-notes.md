@@ -1,6 +1,18 @@
 # Project notes
 
-The skills are global; each project's conventions live with the project. Find the notes in the repo's `CLAUDE.md` under `## Planning`, or in the file that section names. Read them before step 1 of any of the three skills. Where the notes say nothing, the default applies.
+The skills are global; each person's and project's conventions live with them. Read the notes before step 1 of any of the three skills.
+
+## Finding them
+
+1. A `## Planning` section in the repo's `CLAUDE.md` or `AGENTS.md`, or the file that section names.
+2. If there isn't one, infer each topic from context already loaded or one lookup away:
+   - `CLAUDE.md`, `AGENTS.md`, README and `CONTRIBUTING`;
+   - existing plan, ADR and decision folders;
+   - ticket files (for example, Markdown files named after ticket ids such as `ENG-123.md`);
+   - CI config and package scripts.
+3. Show the owner the inferred lines in one block, with each topic's source, and ask once. Then propose them as a `## Planning` section.
+
+Where nothing settles a topic, the default applies. Never block on a missing topic that has a default.
 
 | Topic | What the notes say | Default |
 |---|---|---|
@@ -9,10 +21,10 @@ The skills are global; each project's conventions live with the project. Find th
 | Decision log | where decisions go, and their format | `decisions/NNN-<slug>.md` in the plan folder |
 | ADRs | folder, numbering, template | `adrs/` drafts in the plan folder |
 | Models | the top tier (Opus or Sonnet), and any per-role override | top = the session model |
-| Isolation | `worktrees` (parallel sub-plans, one worktree each) or `none` | `none`: sub-plans run one at a time in the current checkout |
+| Isolation | `none`, `one worktree per plan` (sub-plans run one at a time inside it), or `worktree per sub-plan` (parallel) | `none`: sub-plans run one at a time in the current checkout |
 | Commits | `none` (the owner commits), `one per plan`, or `one per sub-plan` | `none` |
-| PRs | `none`, `one per plan`, or `one per sub-plan` | `none` |
-| Tickets | `none`, or the ticket a plan belongs to and the command or link for updating it (it may be remote) | `none`: the skills never touch a ticket system |
+| PRs | `none`, `one per plan` (one per repo the plan changes), or `one per sub-plan` | `none` |
+| Tickets | the system (or `none`); where a ticket's text is read from (a local file such as `tickets/<ID>.md`, or a command); how to update it (a command, or `manual`, meaning tell the owner what to change); per plan or per sub-plan | `none`: the skills never touch a ticket system, and never call a remote one unless the notes give the command |
 | First step | a required step before tests, such as a read-back | none |
 | Network | what the gate may fetch (package installs) | package installs only |
 | Standards | the index file and rules per domain; whether findings cite rule ids; the suppression policy | the repo's lint config |

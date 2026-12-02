@@ -41,7 +41,7 @@ The scripts are `<plan>/scripts/testlock.sh` and `${CLAUDE_SKILL_DIR}/../plannin
 
 2. **Pick who implements.** An implementer agent does every `kind: code` sub-plan. You may implement a sub-plan yourself only within the main-session limit (roles.md): under 50 lines, with the code given in the plan. Even then, the test author and reviewer stay separate agents.
 
-3. **Run each ready sub-plan.** A sub-plan is ready when every `depends_on` is `done`. With `Isolation: worktrees`, run ready sub-plans in parallel, one worktree each. Otherwise, run them one at a time in the current checkout. When one starts, set `base_sha` to HEAD.
+3. **Run each ready sub-plan.** A sub-plan is ready when every `depends_on` is `done`. With `Isolation: worktree per sub-plan`, run ready sub-plans in parallel, one worktree each. With `one worktree per plan`, run them one at a time in that worktree. Otherwise, run them one at a time in the current checkout. When one starts, set `base_sha` to HEAD.
 
    Brief every agent with:
    - the sub-plan path, `PLAN.md` and `SPEC.md`;
@@ -63,7 +63,7 @@ The scripts are `<plan>/scripts/testlock.sh` and `${CLAUDE_SKILL_DIR}/../plannin
       - Run `plan-lint file` on the review, and send it back if it fails.
       - On `approve`, set `status: reviewed`. A `blocked` verdict goes to a top-tier planner, or to the owner if it needs them.
    7. **Fix.** `changes needed` goes back to the implementer. A second failed review escalates the tier (roles.md "Escalation"). Done when the review says `approve` and your own green gate run passes. Then:
-      - With `Commits: one per sub-plan`, commit. With worktrees, merge the commit into the plan branch and rerun the gate there.
+      - With `Commits: one per sub-plan`, commit. With a worktree per sub-plan, merge the commit into the plan branch and rerun the gate there.
       - Set `status: done`, and update `STATUS.md`.
 
 4. **Final review.** When every sub-plan is `done`, set the stage to `final review`. Run every sub-plan's green gate, `testlock.sh verify <plan> all` and `plan-lint`. Then a top-tier final reviewer reviews the whole change by review.md, against `SPEC.md`, `REVIEW-FOCUS.md` and `decisions/`, and writes `reviews/FINAL-review.md`. Its findings become new sub-plans that go through the same loop. Add recurring findings to the review-history file (review.md "Closing the loop").

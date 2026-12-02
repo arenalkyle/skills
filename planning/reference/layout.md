@@ -155,4 +155,4 @@ Before every gate run the orchestrator compares `testlock.sh fingerprint <plan> 
 
 ## Isolation, commits and PRs
 
-These come from the project notes (defaults: no worktrees, no commits, no PRs). Without worktrees, sub-plans run one at a time in the current checkout, and locks are content hashes, so nothing needs a commit. With worktrees, each sub-plan works in its own worktree and is merged into the plan branch when it's `done`. Any rebase changes the files' history but not their hashes: relock only when a locked file's content changed.
+These come from the project notes (defaults: no worktrees, no commits, no PRs). Without worktrees, sub-plans run one at a time in the current checkout, and locks are content hashes, so nothing needs a commit. With one worktree per plan, every sub-plan works in it in turn. With a worktree per sub-plan, each works in its own and is merged into the plan branch when it's `done`. Any rebase changes the files' history but not their hashes: relock only when a locked file's content changed.
