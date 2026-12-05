@@ -62,7 +62,7 @@ Reference: [layout, templates, gate and branches](reference/layout.md) and [role
 
 10. **Verify the plan's claims.** Add every fact the plan rests on to `findings/CLAIMS.md`: paths, commands, signatures it consumes, report locations, and every literal copied from source into a sub-plan (a loop, a list, a regex). Cite the source next to the literal, so plan-lint catches drift. Run the verification sweep (evidence.md) and `plan-lint`. A refuted claim is fixed in the plan before the cold read.
 
-11. **Cold read.** Dispatch one Haiku cold reader on the riskiest Haiku sub-plan, with only that sub-plan, `PLAN.md` and `SPEC.md`. Fix every guess it lists that would change a file, a signature or an assertion. The other sub-plans get their cold read from the test author's guess list during `/implement`.
+11. **Cold read.** Dispatch one mid-tier cold reader on the riskiest sub-plan, with only that sub-plan, `PLAN.md` and `SPEC.md`. Fix every guess it lists that would change a file, a signature or an assertion. The other sub-plans get their cold read from the test author's guess list during `/implement`.
 
 12. **Hand off.** Write the execution line in `PLAN.md` from the project notes (isolation, commits, PRs). Run `plan-lint` on the plan folder until it passes.
 

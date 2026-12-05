@@ -89,7 +89,7 @@ The scripts are `<plan>/scripts/testlock.sh` and `${CLAUDE_SKILL_DIR}/../plannin
 ## When to stop and ask the owner
 - The spec is silent on a dispute.
 - A fingerprint doesn't match.
-- A sub-plan still fails after escalating to the mid tier and being re-planned.
+- A sub-plan still fails after a fresh implementer and a re-plan.
 - A step would need credentials, secrets, money, network access beyond the gate's, or anything irreversible.
 
 Keep going on every sub-plan the blocker doesn't touch.

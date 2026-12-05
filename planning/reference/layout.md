@@ -62,7 +62,7 @@ id: SP-NN
 title: <deliverable>
 kind: code | docs | config      # any change to production source is code
 repo: <repo>                    # the repo this sub-plan changes; the gate runs there
-model: haiku | sonnet
+model: sonnet | opus            # the implementer; sonnet unless the work needs top tier
 depends_on: [SP-..]
 base_sha:                       # orchestrator, HEAD when the sub-plan starts
 status: todo | red | locked | green | reviewed | done | blocked

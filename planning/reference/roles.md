@@ -7,10 +7,10 @@ Shared by `/grill-the-plan`, `/planning` and `/implement`. Pass `model` on every
 | Tier | Default | Used for |
 |---|---|---|
 | **Top** | the session's model when planning (Opus or Sonnet; the project notes may fix it) | grilling, planning, arbitration, final review |
-| **Mid** | Sonnet | test author, reviewer, implementer for cross-cutting work, UI interaction or shared state, cold reader for Sonnet sub-plans |
-| **Low** | Haiku | implementer for contained work, claim verifiers, cold reader for Haiku sub-plans |
+| **Mid** | Sonnet | implementer, test author, cold reader |
+| **Low** | Haiku | reviewer, claim verifiers |
 
-Tests are design work, so the low tier never writes them. Running them needs no model: the gate does it.
+Writing code and tests is the harder job, so it goes to the mid tier. Checking finished work against the plan is the easier job most of the time, so it goes to the low tier. Tests are design work, so the low tier never writes them. Running them needs no model: the gate does it.
 
 ## Who does what
 
@@ -20,8 +20,8 @@ Tests are design work, so the low tier never writes them. Running them needs no 
 | Sub-plan writer | Mid, a batch of 3-5 sub-plans each | the sub-plan bodies, from PLAN.md and its brief | changes PLAN.md, an interface or a value |
 | Orchestrator | the session | dispatch, locks, fingerprints, gate runs, status | writes tests; writes production code beyond the main-session limit below |
 | Test author | Mid; Top for concurrency and security | visible tests, stubs, the project's required first step (if any), `findings/SP-NN-guesses.md` | writes implementation bodies |
-| Implementer | the sub-plan's `model` | the production code, removing every `STUB(SP-NN)` marker | edits a locked file, `scripts/` or `tests/locks/` |
-| Reviewer | Mid; one instance per sub-plan does both reviews (continued with SendMessage) | the test review before lock; writing the holdout bodies from their specs, then the code review, after green | fixes code |
+| Implementer | Mid; the sub-plan's `model` may raise it | the production code, removing every `STUB(SP-NN)` marker | edits a locked file, `scripts/` or `tests/locks/` |
+| Reviewer | Low; Mid for concurrency and security; one instance per sub-plan does both reviews (continued with SendMessage) | the test review before lock; writing the holdout bodies from their specs, then the code review, after green | fixes code |
 | Verifier | Low | its own `findings/verify-<batch>.md` | edits anything else |
 | Arbiter | Top, a fresh agent each dispute | rules on disputes; the only role that edits a locked test | rules without citing the spec |
 | Final reviewer | Top | whole-change review | fixes code |
@@ -66,4 +66,4 @@ Two disputes in one sub-plan mean the sub-plan or the spec is weak. A planner re
 
 ## Escalation
 
-A sub-plan that fails review twice moves up a tier (low to mid). The current agent writes the handoff its sub-plan describes. The next agent reads the handoff, reviews the diff and runs the gate before building on the work. If the mid tier also fails twice, a top-tier planner reworks the sub-plan or asks the owner.
+A sub-plan that fails review twice gets a fresh mid-tier implementer. The current agent writes the handoff its sub-plan describes. The next agent reads the handoff, reviews the diff and runs the gate before building on the work. If that implementer also fails twice, a top-tier planner reworks the sub-plan or asks the owner.
