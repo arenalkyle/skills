@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # implement
 
-You orchestrate. Agents write the tests and the code. The sub-plan frontmatter is the source of truth for status, and the gate is the only evidence that work is done. Rerun the gate yourself; never mark work done from an agent's report alone.
+You orchestrate through one lead agent per sub-plan. Agents write the tests and the code. The sub-plan frontmatter is the source of truth for status, and the gate is the only evidence that work is done. Rerun the gate yourself; never mark work done from an agent's report alone.
 
 Reference:
 - [layout and gate](../planning/reference/layout.md)
@@ -39,9 +39,15 @@ The scripts are `<plan>/scripts/testlock.sh` and `${CLAUDE_SKILL_DIR}/../plannin
      - At `green`, holdout files that are present but not locked get locked now; a missing holdout body is written by the reviewer at 3.6.
      - Dead agents are replaced by fresh ones. A replacement reviewer gets the previous review and the diff.
 
-2. **Pick who implements.** An implementer agent does every `kind: code` sub-plan. You may implement a sub-plan yourself only within the main-session limit (roles.md): under 50 lines, with the code given in the plan. Even then, the test author and reviewer stay separate agents.
+2. **Delegate.** By default, each ready sub-plan goes to a fresh **sub-plan lead** (roles.md), which runs 3.1-3.7 with its own agents. Your context holds only statuses and the leads' reports.
+   - **Lead brief:** paths only: this skill file, the sub-plan, the plan folder, the private area, the checkout, the gate directory and `base_sha`, plus its resume status. Don't paste file contents.
+   - **Lead report:** at most 10 lines: status reached, gate result, fingerprint, review verdict, changed paths, and any blocker or question.
+   - **Yours alone:** `STATUS.md`, the stage, commits, merges, PRs, tickets, disputes, spec changes and owner questions. When a lead returns, check the fingerprint and rerun the gate yourself (send output to a log; print the result, and the last 20 lines on failure), then commit and set `done` as in 3.7.
+   - **No nesting:** if a lead reports it can't spawn agents, run 3.1-3.7 yourself.
 
-3. **Run each ready sub-plan.** A sub-plan is ready when every `depends_on` is `done`. With `Isolation: worktree per sub-plan`, run ready sub-plans in parallel, one worktree each. With `one worktree per plan`, run them one at a time in that worktree. Otherwise, run them one at a time in the current checkout. When one starts, set `base_sha` to HEAD.
+   An implementer agent does every `kind: code` sub-plan. Without a lead, you may implement a sub-plan yourself only within the main-session limit (roles.md): under 50 lines, with the code given in the plan. Even then, the test author and reviewer stay separate agents.
+
+3. **Run each ready sub-plan.** "You" in 3.1-3.7 means the lead where there is one. A sub-plan is ready when every `depends_on` is `done`. With `Isolation: worktree per sub-plan`, run ready sub-plans in parallel, one worktree each. With `one worktree per plan`, run them one at a time in that worktree. Otherwise, run them one at a time in the current checkout. When one starts, set `base_sha` to HEAD.
 
    Brief every agent with:
    - the sub-plan path, `PLAN.md`, `SPEC.md` and the plan's `STANDARD.md` (a section reading `Standard.` means that file's section);

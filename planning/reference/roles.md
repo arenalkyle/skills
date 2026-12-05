@@ -7,7 +7,7 @@ Shared by `/grill-the-plan`, `/planning` and `/implement`. Pass `model` on every
 | Tier | Default | Used for |
 |---|---|---|
 | **Top** | the session's model when planning (Opus or Sonnet; the project notes may fix it) | grilling, planning, arbitration, final review |
-| **Mid** | Sonnet | implementer, test author, cold reader |
+| **Mid** | Sonnet | sub-plan lead, implementer, test author, cold reader |
 | **Low** | Haiku | reviewer, claim verifiers |
 
 Writing code and tests is the harder job, so it goes to the mid tier. Checking finished work against the plan is the easier job most of the time, so it goes to the low tier. Tests are design work, so the low tier never writes them. Running them needs no model: the gate does it.
@@ -19,9 +19,10 @@ Writing code and tests is the harder job, so it goes to the mid tier. Checking f
 | Planner | Top | decisions, SPEC.md, PLAN.md (Design, interfaces, sub-plan table), TEST-PLAN.md, formula values, Review Focus and holdout specs | writes production code |
 | Sub-plan writer | Mid, a batch of 3-5 sub-plans each | the sub-plan bodies, from PLAN.md and its brief | changes PLAN.md, an interface or a value |
 | Orchestrator | the session | dispatch, locks, fingerprints, gate runs, status | writes tests; writes production code beyond the main-session limit below |
+| Sub-plan lead | Mid; a fresh one per sub-plan | its sub-plan's stages: dispatch, locks, fingerprint, gate runs, frontmatter `status` | writes tests or production code; commits; writes `STATUS.md`; rules on disputes |
 | Test author | Mid; Top for concurrency and security | visible tests, stubs, the project's required first step (if any), `findings/SP-NN-guesses.md` | writes implementation bodies |
 | Implementer | Mid; the sub-plan's `model` may raise it | the production code, removing every `STUB(SP-NN)` marker | edits a locked file, `scripts/` or `tests/locks/` |
-| Reviewer | Low; Mid for concurrency and security; one instance per sub-plan does both reviews (continued with SendMessage) | the test review before lock; writing the holdout bodies from their specs, then the code review, after green | fixes code |
+| Reviewer | Low; Mid for concurrency and security; one instance per sub-plan does both reviews (continued with SendMessage; if that isn't available, a fresh one gets the first review) | the test review before lock; writing the holdout bodies from their specs, then the code review, after green | fixes code |
 | Verifier | Low | its own `findings/verify-<batch>.md` | edits anything else |
 | Arbiter | Top, a fresh agent each dispute | rules on disputes; the only role that edits a locked test | rules without citing the spec |
 | Final reviewer | Top | whole-change review | fixes code |
