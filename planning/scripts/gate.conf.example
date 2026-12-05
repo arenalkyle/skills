@@ -1,0 +1,30 @@
+# <plan>/scripts/gate.conf: the only plan-specific part of the gate. gate.sh sources it.
+# Write it from the project notes' Gate section. If the project keeps shared profiles
+# (a file of the functions below), source that file here and add only the per-sub-plan checks.
+#
+# In scope while these run: $sp, $repo, $kind, $base, $row, $plan, BATCH_FILES (row's files), fail "msg".
+
+# Required: map each sub-plan `repo:` to a profile name.
+profile_of() { case $1 in api|web) echo ts ;; docs) echo docs ;; esac; }
+
+# A failure counts as an assertion when its type or message matches this ERE.
+ASSERTION_RE='AssertionError|AssertionFailedError|ComparisonFailure'
+
+# <profile>_tests DIR   run the repo's own test script, writing JUnit XML files into DIR. Exit status is ignored.
+ts_tests() { [[ -d node_modules ]] || npm ci --no-audit --no-fund >/dev/null; npm test -- --reporter=default --reporter=junit --outputFile.junit="$1/report.xml"; }
+# Gradle: java_tests() { ./gradlew test --continue; find . -path '*/build/test-results/*' -name 'TEST-*.xml' -exec cp {} "$1"/ \; ; }
+
+# <profile>_build       build, typecheck and lint; non-zero fails the gate (optional).
+ts_build() { npm run typecheck >/dev/null; }
+
+# <profile>_mutation    mutation check on changed code (optional).
+
+# <profile>_markers / <profile>_globs   banned markers in lines added since base_sha (optional).
+ts_markers='\.(skip|only|todo)\b|eslint-disable|@ts-'
+ts_globs=('*.ts')
+
+# <profile>_docs FILES...   docs checks on the changed files, or the batch row's files (optional).
+docs_docs() { vale --minAlertLevel=error "$@"; }
+
+# check_SP_NN   extra green check for one sub-plan (optional). Batch sub-plans read BATCH_FILES.
+check_SP_04() { grep -q 'owner steps' STATUS.md || fail "STATUS.md lacks the owner steps"; }

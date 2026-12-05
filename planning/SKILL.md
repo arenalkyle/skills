@@ -8,17 +8,19 @@ disable-model-invocation: true
 
 Write the plan for an engineer who has never seen this codebase or this conversation. They write good code once they know the exact interface and the exact test. What they cannot know is what you decided: files, names and signatures, the spec's values, which tests prove each deliverable. A plan is that set of decisions and nothing more. A plan longer than the code it describes has written the code instead.
 
-Reference: [layout, templates, gate and branches](reference/layout.md), [roles and test integrity](reference/roles.md), [project notes](reference/project-notes.md), [evidence and claims](reference/evidence.md). The project notes and repo rules override the first two. Plan on the top tier (roles.md): the session model, Opus or Sonnet as the project notes say.
+Reference: [layout, templates, gate and branches](reference/layout.md) and [roles and test integrity](reference/roles.md), read at the start. [Project notes](reference/project-notes.md) only when the project has no notes of its own; [evidence and claims](reference/evidence.md) at step 10. The project notes and repo rules override the first two.
+
+**Context budget.** Your context is the plan's bottleneck. Decide in files, not in thinking: a design reasoned out in thinking and then typed into PLAN.md is paid for twice, and a past run spent a third of its context that way. Writers write the sub-plans; Explore agents answer sweep questions; scripts write boilerplate. `scripts/context-report <session.jsonl>` shows where a run's context went. Plan on the top tier (roles.md): the session model, Opus or Sonnet as the project notes say.
 
 ## Steps
 
-1. **Find the spec.** A `SPEC.md` from `/grill-the-plan`, a design doc, or a ticket with acceptance criteria. Done when every requirement has a `verify` kind and decided failure behavior. A `test` requirement names an input and an expected result; the other kinds are `owner check` and `review`. List each requirement that falls short and ask the owner, or run `/grill-the-plan`.
+1. **Find the spec.** A `SPEC.md` from `/grill-the-plan`, a design doc, or a ticket with acceptance criteria. Done when every requirement has a `verify` kind and decided failure behavior. A `test` requirement names an input and an expected result; the other kinds are `owner check` and `review`. `SPEC.md` also has a `## Reality check` (tools on the default branch, measured baselines, overlapping work); plan-lint warns when it's missing. List each requirement that falls short, and a missing reality check, and ask the owner to run `/grill-the-plan` on them. Finding them mid-plan costs the planning context.
 
-2. **Open the plan folder** from the layout, and the private area. Copy `${CLAUDE_SKILL_DIR}/scripts/testlock.sh` into its `scripts/`, so the plan carries its own lock tool. Write `STATUS.md` at stage `planning`. Link or copy the spec into `SPEC.md`.
+2. **Open the plan folder** from the layout, and the private area. Copy `${CLAUDE_SKILL_DIR}/scripts/testlock.sh` and `gate.sh` into its `scripts/`, and `${CLAUDE_SKILL_DIR}/reference/standard-sections.md` to `STANDARD.md`, so the plan carries its own tools. Write `STATUS.md` at stage `planning`. Link or copy the spec into `SPEC.md`.
 
-3. **Read the code.** Find the files the spec touches, one existing file per pattern to follow, and the real build, test and lint commands. Record in `findings/00-codebase.md` only what a lookup would not show: conventions, gotchas, the why. Done when every requirement maps to a file path.
+3. **Read the code.** Find the files the spec touches, one existing file per pattern to follow, and the real build, test and lint commands. Record in `findings/00-codebase.md` only what a lookup would not show: conventions, gotchas, the why. A sweep question ("which of these 50 items are CI wiring?", "which repos have CI?") goes to an Explore agent that answers in at most 10 lines. Read only the claims the spec's requirements cite. Done when every requirement maps to a file path.
 
-4. **Design, then write `PLAN.md`.** Answer each of these in one or two lines, citing the project's standards:
+4. **Design in `PLAN.md`.** Write `## Design` into the file first and revise it there; think about one choice at a time, never about the whole design before writing. Answer each of these in one or two lines, citing the project's standards:
    - **Placement:** which module and package. Use the project's scaffold rather than inventing a layout.
    - **Model:** the types, and who owns them.
    - **Data flow:** where data enters, what transforms it, and where it ends, naming each store.
@@ -35,14 +37,19 @@ Reference: [layout, templates, gate and branches](reference/layout.md), [roles a
    - **Seams at interfaces.** Where two sub-plans meet, the exact signature appears in both Interfaces blocks.
    - **Model** from roles.md. **Depends on** only what it consumes, so independent sub-plans can run in parallel.
    - **Lock scope.** The test files, plus the shared fixtures and test config those tests rely on.
+   - **Batch** the same change over different files into one sub-plan with a `## Batch` table (layout.md).
 
-   Done when every template section holds decisions, not placeholders.
+   Write the sub-plan table into `PLAN.md`, and under `## Interfaces` every signature that crosses a sub-plan boundary. Scaffold each sub-plan with `scripts/new-subplan`; Gate, Report and Stop and report when stay `Standard.` unless a sub-plan differs.
+
+   Then send the bodies to sub-plan writers (roles.md): one Mid agent per batch of 3-5 related sub-plans, in parallel. Brief each with the absolute paths of `PLAN.md`, `SPEC.md`, `findings/00-codebase.md`, layout.md "Sub-plan", its scaffolds and the decisions they rest on, plus: "Fill every section with decisions, about 1,000 words at most per sub-plan. Copy signatures and values from PLAN.md exactly. Read only the files a sub-plan's Read first names. Run plan-lint on the plan folder and fix your files. Return plan-lint's summary line and a list of the guesses you made, nothing else." Fix each guess that would change a file, a signature or an assertion in `PLAN.md` first, then in the sub-plans. Read a written sub-plan yourself only where a guess or a plan-lint error points.
+
+   Done when plan-lint reports no sub-plan errors and every guess is settled.
 
 6. **Write `tests/TEST-PLAN.md`:** one row per requirement, and at least one visible test for each `test` requirement. Compute every formula's expected value yourself, with a script for arithmetic, so the test author only transcribes it. Put the visible test names and assertions in each sub-plan's Tests section.
 
-7. **Review Focus.** In the private area, write `REVIEW-FOCUS.md`: the inputs or failure modes the spec implies that no visible test exercises, most likely first. Cover sub-plans with formulas, concurrency, security, parsing or persistence, up to 5 per plan. Write each one's holdout test body to `holdout/SP-NN/<repo path>`. Put the count in `PLAN.md`.
+7. **Review Focus.** In the private area, write `REVIEW-FOCUS.md`: the inputs or failure modes the spec implies that no visible test exercises, most likely first. Cover sub-plans with formulas, concurrency, security, parsing or persistence, up to 5 per plan. Write each as a holdout spec: sub-plan, test name, input, expected value (computed, as in step 6) and the failure mode it catches. The reviewer writes the test body after green, against the real fakes (roles.md "Holdout"). Put the count in `PLAN.md`.
 
-8. **Write `scripts/gate.sh`** to layout.md "gate.sh". Run it in `red` mode on the current code, in a scratch export or worktree (never the main checkout): a red result is fine, but the script must not crash.
+8. **Write `scripts/gate.conf`** to layout.md "gate.sh" and `${CLAUDE_SKILL_DIR}/scripts/gate.conf.example`, from the project notes' Gate section. When the notes keep shared profiles, source them and write only the `check_SP_NN` functions. Run `gate.sh` in `red` mode on the current code, in a scratch export or worktree (never the main checkout): a red result is fine, but the script must not crash.
 
 9. **Self-review.** Fix each issue in place:
    - **Coverage:** every requirement has a TEST-PLAN row and a sub-plan.

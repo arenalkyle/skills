@@ -218,6 +218,32 @@ def check_decision(path, lines, names):
     cap(path, lines, 'decision')
 
 
+def section_bodies(lines):
+    """{heading: (line number, [non-blank body lines])} for each ## section, outside code fences."""
+    out, cur, fence = {}, None, False
+    for n, l in enumerate(lines, 1):
+        if l.startswith('```'): fence = not fence
+        if not fence and l.startswith('## '):
+            cur = l[3:].strip(); out[cur] = (n, []); continue
+        if cur and l.strip(): out[cur][1].append(l.strip())
+    return out
+
+
+def check_batch(path, sec):
+    n0, body = sec
+    rows = [[c.strip() for c in l.strip('|').split('|')] for l in body if l.startswith('|')]
+    rows = [r for r in rows[2:] if r and r[0]] if len(rows) > 2 else []
+    if len(rows) < 2:
+        report('S414', path, n0, 'a Batch table needs at least two rows', 'use a plain sub-plan for one row'); return
+    seen = set()
+    for r in rows:
+        if r[0] in seen or not r[0].isdigit():
+            report('S415', path, n0, f'batch row id "{r[0]}" is not a unique number', 'number rows 1, 2, 3...')
+        seen.add(r[0])
+        if len(r) < 2 or '`' not in r[1]:
+            report('S416', path, n0, f'batch row {r[0]} lists no backticked files', 'list the row files as `path`')
+
+
 def check_subplan(path, lines, all_ids):
     fm = frontmatter(lines)
     if fm is None:
@@ -241,6 +267,22 @@ def check_subplan(path, lines, all_ids):
     for s in SP_SECTIONS:
         if s not in heads:
             report('S406', path, 1, f'missing section "## {s}"', 'add it from the layout.md template')
+    body = section_bodies(lines)
+    for s in SP_SECTIONS:
+        if s in body and not body[s][1]:
+            report('S410', path, body[s][0], f'section "## {s}" is empty', 'fill it, or write Standard. where STANDARD.md has the section')
+    std = [s for s, (_, b) in body.items() if b == ['Standard.']]
+    if std:
+        sp_path = os.path.join(os.path.dirname(os.path.dirname(path)), 'STANDARD.md')
+        have = {l[3:].strip() for l in read(sp_path) if l.startswith('## ')} if os.path.isfile(sp_path) else set()
+        for s in std:
+            if s not in have:
+                report('S411', path, body[s][0], f'"## {s}" says Standard. but STANDARD.md has no such section',
+                       'copy reference/standard-sections.md into the plan as STANDARD.md, or write the section out')
+    if 'Batch' in body:
+        check_batch(path, body['Batch'])
+    if '<' in fm.get('title', ''):
+        report('S413', path, 1, 'title is still the scaffold placeholder', 'name the deliverable')
     if fm.get('kind') == 'code':
         tests = False; inside = False
         for l in lines:
@@ -285,6 +327,27 @@ def check_finding(path, lines):
                 report('F701', path, n, 'statement without evidence', 'add a citation with a quote, or reference a claim (C-NNN)')
 
 
+def check_reality(path, lines, stage):
+    """A spec leaves grilling with its tools, baselines and overlaps checked against the real repos."""
+    if stage not in ('grilling', 'grilled', 'planning'): return
+    warn = stage == 'planning'
+    body, inside, sub, cur, fence = None, False, {}, None, False
+    for n, l in enumerate(lines, 1):
+        if l.startswith('```'): fence = not fence
+        if fence: continue
+        if l.startswith('## '):
+            inside = l[3:].strip() == 'Reality check'; cur = None
+            if inside: body = n
+            continue
+        if inside and l.startswith('### '): cur = l[4:].strip(); sub[cur] = []; continue
+        if inside and cur and l.strip(): sub[cur].append(l)
+    if not body:
+        report('R700', path, 1, 'no "## Reality check" section', 'grill-the-plan step 6 writes it', warn); return
+    for s in ('Tools', 'Baselines', 'Overlaps'):
+        if not sub.get(s):
+            report('R701', path, body, f'Reality check has no "### {s}" entries', 'fill it, or write "none" with what you checked', warn)
+
+
 def lint_plan(plan, root):
     stage = None
     sp = os.path.join(plan, 'STATUS.md')
@@ -316,7 +379,7 @@ def lint_plan(plan, root):
         elif rel == 'PLAN.md':
             check_plan_table(f, lines, ids); placeholders(f, lines); cap(f, lines, 'plan')
         elif rel == 'SPEC.md':
-            placeholders(f, lines); cap(f, lines, 'spec')
+            placeholders(f, lines); cap(f, lines, 'spec'); check_reality(f, lines, stage)
 
 
 def main():

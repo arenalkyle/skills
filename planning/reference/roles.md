@@ -16,11 +16,12 @@ Tests are design work, so the low tier never writes them. Running them needs no 
 
 | Role | Tier | Owns | Never |
 |---|---|---|---|
-| Planner | Top | decisions, SPEC.md, PLAN.md, sub-plans, TEST-PLAN.md, formula values, Review Focus and holdout bodies | writes production code |
+| Planner | Top | decisions, SPEC.md, PLAN.md (Design, interfaces, sub-plan table), TEST-PLAN.md, formula values, Review Focus and holdout specs | writes production code |
+| Sub-plan writer | Mid, a batch of 3-5 sub-plans each | the sub-plan bodies, from PLAN.md and its brief | changes PLAN.md, an interface or a value |
 | Orchestrator | the session | dispatch, locks, fingerprints, gate runs, status | writes tests; writes production code beyond the main-session limit below |
 | Test author | Mid; Top for concurrency and security | visible tests, stubs, the project's required first step (if any), `findings/SP-NN-guesses.md` | writes implementation bodies |
 | Implementer | the sub-plan's `model` | the production code, removing every `STUB(SP-NN)` marker | edits a locked file, `scripts/` or `tests/locks/` |
-| Reviewer | Mid; one instance per sub-plan does both reviews (continued with SendMessage) | the test review before lock; adding holdouts and the code review after green | fixes code |
+| Reviewer | Mid; one instance per sub-plan does both reviews (continued with SendMessage) | the test review before lock; writing the holdout bodies from their specs, then the code review, after green | fixes code |
 | Verifier | Low | its own `findings/verify-<batch>.md` | edits anything else |
 | Arbiter | Top, a fresh agent each dispute | rules on disputes; the only role that edits a locked test | rules without citing the spec |
 | Final reviewer | Top | whole-change review | fixes code |
@@ -46,7 +47,7 @@ These hold for every agent:
    - the unit under test isn't mocked.
 
    Then the orchestrator locks the sub-plan's Lock paths and records the fingerprint. Locks are content hashes, so they work without commits.
-4. **Holdout.** After the implementer reports green, the reviewer copies `holdout/SP-NN/` from the private area into the checkout, and the orchestrator locks those files too. Code that passes the visible tests but fails the holdouts was fitted to the tests, not the spec.
+4. **Holdout.** After the implementer reports green, the reviewer writes each holdout spec in `REVIEW-FOCUS.md` (input, expected value, failure mode) as a test body against the real fakes, saves it to `holdout/SP-NN/<repo path>` in the private area, and copies it into the checkout. The orchestrator locks those files too. Code that passes the visible tests but fails the holdouts was fitted to the tests, not the spec.
 5. **Evidence over verdicts.** A review counts only when it follows [review.md](review.md).
 
 These defenses stop accidental and lazy edits by cooperative agents, not a determined adversary. Where the project has CI, a required check that runs `testlock.sh verify` is the backstop.

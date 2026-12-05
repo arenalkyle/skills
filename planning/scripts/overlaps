@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# List work that may overlap a new spec: unfinished plan folders and open PRs.
+#   overlaps <plans-root> [repo-dir ...] [-- keyword ...]
+# Keywords narrow the PR list to titles or branches that mention any of them (case ignored).
+set -uo pipefail
+(( $# >= 1 )) || { sed -n 3,4p "$0" >&2; exit 2; }
+root=$1; shift
+repos=(); keys=()
+while (( $# )); do [[ $1 == -- ]] && { shift; keys=("$@"); break; }; repos+=("$1"); shift; done
+
+echo "## Unfinished plans under $root"
+found=0
+while IFS= read -r s; do
+  stage=$(grep -m1 -oE '\*\*Stage:\*\* *[a-z ]+' "$s" | sed 's/.*\*\* *//')
+  [[ $stage == done ]] && continue
+  found=1; printf -- '- %s · %s\n' "$(dirname "${s#"$root"/}")" "${stage:-no stage}"
+done < <(find "$root" -mindepth 2 -maxdepth 2 -name STATUS.md 2>/dev/null | sort)
+(( found )) || echo "- none"
+
+(( ${#repos[@]} )) || exit 0
+command -v gh >/dev/null || { echo "gh not installed: open PRs not listed"; exit 0; }
+re=$(IFS='|'; echo "${keys[*]:-}")
+echo; echo "## Open PRs"
+for r in "${repos[@]}"; do
+  out=$(cd "$r" && gh pr list --state open --limit 100 --json number,title,headRefName \
+        --jq '.[] | "#\(.number) \(.title) [\(.headRefName)]"' 2>&1) || { echo "- $(basename "$r"): gh failed: ${out:0:120}"; continue; }
+  [[ -n $re ]] && out=$(grep -iE "$re" <<<"$out" || true)
+  [[ -z $out ]] && continue
+  echo "### $(basename "$r")"; sed 's/^/- /' <<<"$out"
+done

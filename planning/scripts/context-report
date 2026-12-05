@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Where a Claude Code session's context went, from its transcript (.jsonl).
+
+  context-report <session.jsonl> [--top N]
+
+Thinking text is not stored in transcripts. It is estimated as output tokens minus
+visible output (text and tool inputs, at ~4 characters a token). Thinking stays in
+context: the call after a large thinking step grows by about its output tokens.
+Visible output and tool results are character counts divided by 4: estimates.
+"""
+import json, sys, collections
+
+def main():
+    if len(sys.argv) < 2: sys.exit(__doc__)
+    top = int(sys.argv[sys.argv.index('--top') + 1]) if '--top' in sys.argv else 8
+    calls, order, visible = {}, [], collections.Counter()
+    out = collections.Counter(); uses = {}; results = collections.Counter(); biggest = []
+    for i, line in enumerate(open(sys.argv[1]), 1):
+        try: r = json.loads(line)
+        except ValueError: continue
+        m = r.get('message') or {}; c = m.get('content')
+        if r.get('type') == 'assistant':
+            mid = m.get('id'); u = m.get('usage') or {}
+            if mid not in calls: order.append(mid)
+            ctx = u.get('input_tokens', 0) + u.get('cache_read_input_tokens', 0) + u.get('cache_creation_input_tokens', 0)
+            calls[mid] = (i, ctx, u.get('output_tokens', 0))
+            for b in c if isinstance(c, list) else []:
+                if b.get('type') == 'text':
+                    n = len(b['text']); visible[mid] += n; out['text'] += n
+                elif b.get('type') == 'tool_use':
+                    n = len(json.dumps(b['input'])); visible[mid] += n
+                    out['tool input: ' + b['name']] += n; uses[b['id']] = b['name']
+        elif r.get('type') == 'user' and isinstance(c, list):
+            for b in c:
+                if b.get('type') == 'tool_result':
+                    s = b['content'] if isinstance(b['content'], str) else json.dumps(b['content'])
+                    name = uses.get(b.get('tool_use_id'), '?'); results[name] += len(s)
+                    biggest.append((len(s), i, name, s[:70].replace('\n', ' ')))
+    if not order: sys.exit('no assistant calls with usage')
+    seq = [calls[m] + (visible[m] // 4,) for m in order]
+    first, last = seq[0][1], seq[-1][1]
+    outs = sum(x[2] for x in seq[:-1]); vis = sum(x[3] for x in seq[:-1])
+    thinking = max(outs - vis, 0); rest = (last - first) - outs
+    t = lambda n: f'{n / 1000:6.1f}k'
+    pct = lambda n: f'{100 * n / last:4.0f}%'
+    print(f'API calls {len(seq)} · context at first call {t(first)} · at last call {t(last)}\n')
+    print('Share of final context')
+    for label, n in (('fixed load (first call)', first), ('thinking (estimate)', thinking),
+                     ('visible output', vis), ('tool results + injected text', rest)):
+        print(f'  {pct(n)} {t(n)}  {label}')
+    print(f'\nTool results by tool (≈tokens)')
+    for k, v in results.most_common(6): print(f'  {t(v // 4)}  {k}')
+    print(f'\nVisible output by kind (≈tokens)')
+    for k, v in out.most_common(6): print(f'  {t(v // 4)}  {k}')
+    print(f'\nTop {top} calls by output tokens (line · output · visible≈ · next-call growth)')
+    idx = {x[0]: k for k, x in enumerate(seq)}
+    for x in sorted(seq, key=lambda x: -x[2])[:top]:
+        k = idx[x[0]]; grow = seq[k + 1][1] - x[1] if k + 1 < len(seq) else 0
+        print(f'  L{x[0]:<6} {t(x[2])} {t(x[3])} {t(grow)}')
+    print(f'\nTop {top} tool results (≈tokens · line · tool · start)')
+    for n, i, name, s in sorted(biggest, reverse=True)[:top]:
+        print(f'  {t(n // 4)} L{i:<6} {name:<6} {s}')
+
+main()

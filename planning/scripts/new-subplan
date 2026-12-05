@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Scaffold a sub-plan with its frontmatter and every layout.md section, standard ones filled in.
+#   new-subplan <plan> SP-NN <slug> <kind> <repo> <model> [depends,comma,separated] [--batch]
+# The writer then fills Goal, Read first, Files, Interfaces, Tests, Steps and Out of scope.
+set -euo pipefail
+batch=0; args=()
+for a in "$@"; do [[ $a == --batch ]] && batch=1 || args+=("$a"); done
+set -- "${args[@]}"
+(( $# >= 6 )) || { sed -n 3,4p "$0" >&2; exit 2; }
+plan=$1 id=$2 slug=$3 kind=$4 repo=$5 model=$6 deps=${7:-}
+[[ $id =~ ^SP-[0-9]{2}$ ]] || { echo "id must look like SP-07" >&2; exit 2; }
+out="$plan/sub-plans/$id-$slug.md"
+[[ -e $out ]] && { echo "exists: $out" >&2; exit 1; }
+mkdir -p "$plan/sub-plans"
+dep_list=$(sed 's/,/, /g' <<<"$deps")
+{
+  cat <<EOF
+---
+id: $id
+title: <deliverable>
+kind: $kind
+repo: $repo
+model: $model
+depends_on: [$dep_list]
+base_sha:
+status: todo
+---
+## Goal
+
+## Read first
+
+## Files
+
+## Interfaces
+
+## Tests
+
+## Steps
+- [ ] Last: \`gate.sh $id green\` prints its PASS line.
+
+EOF
+  if (( batch )); then cat <<'EOF'
+## Batch
+One agent per row; each runs `gate.sh SP-NN green <row>`.
+
+| Row | Files | Status |
+|---|---|---|
+| 1 | `path`, `path` | todo |
+
+EOF
+  fi
+  cat <<'EOF'
+## Gate
+Standard.
+
+## Report
+Standard.
+
+## Out of scope
+
+## Stop and report when
+Standard.
+EOF
+} >"$out"
+echo "$out"

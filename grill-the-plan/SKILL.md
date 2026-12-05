@@ -64,9 +64,17 @@ Reference: [layout](../planning/reference/layout.md), [roles](../planning/refere
 
    Leave questions only an implementer faces to the implementer; they don't block stopping. The owner can call stop at any point: what remains becomes `open`, with your recommended defaults.
 
-6. **Verify.** Run the verification sweep in evidence.md over every `unverified` claim, then `plan-lint` on the plan folder. A `refuted` or `unclear` claim reopens the decisions that need it: go back to step 4 for those decisions only. Done when no claim is `unverified`, `plan-lint` passes, and every reopened decision has been re-decided.
+6. **Reality check.** Test the spec against the repos as they are on the default branch, and write the result under `## Reality check` in `SPEC.md`:
+   - `### Tools`: each command, script, CI check, image or file a requirement needs, and where it exists on the default branch. Something that exists only in an open PR or a branch is missing.
+   - `### Baselines`: what each check the spec turns on reports today, measured by running it (lint error counts, failing tests, repos without CI). A check that would be red on day one needs a decision.
+   - `### Overlaps`: `${CLAUDE_SKILL_DIR}/../planning/scripts/overlaps <plans-root> <repo dirs> -- <keywords>` lists unfinished plans and open PRs. Add tickets in progress that touch the same files. Name what each overlap owns.
+   - Every "every X" or "all X" requirement lists its X, or the command that lists them.
 
-7. **Close.**
+   Write `none (checked: <how>)` for an empty subsection. Each gap (a missing tool, a red baseline, an overlap that owns part of the work, an unlisted X) becomes a decision: go back to step 4 for it. Done when every subsection is filled and no gap is open.
+
+7. **Verify.** Run the verification sweep in evidence.md over every `unverified` claim, then `plan-lint` on the plan folder. A `refuted` or `unclear` claim reopens the decisions that need it: go back to step 4 for those decisions only. Done when no claim is `unverified`, `plan-lint` passes, and every reopened decision has been re-decided.
+
+8. **Close.**
    - Draft an ADR in `adrs/` for each decision that's hard to reverse or crosses repos, in the repo's ADR format. They stay drafts until the owner approves them.
    - Set the stage to `grilled`.
    - Give the owner one screen with:
@@ -88,4 +96,4 @@ Each round:
 2. The proxy answers each question with its reasoning.
 3. Where you disagree, reply once with your evidence. Then you decide.
 
-Mark each decision `Decided by: delegated (main + proxy)`, and note the proxy's dissent where it had one. In step 7, the owner screen becomes a summary the owner can veto line by line. A veto is a spec change (`/implement` step 6).
+Mark each decision `Decided by: delegated (main + proxy)`, and note the proxy's dissent where it had one. In step 8, the owner screen becomes a summary the owner can veto line by line. A veto is a spec change (`/implement` step 6).

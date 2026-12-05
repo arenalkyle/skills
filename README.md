@@ -11,7 +11,13 @@ Personal Claude Code skills, used in every project.
 
 `planning/scripts/plan-lint` checks plan folders and agent reports deterministically: evidence quotes, structure, factual findings and size caps.
 
-Defaults: no ticket system, no commits, no PRs, no worktrees (sub-plans run one at a time); the top model tier is whatever you plan with (Opus or Sonnet). Agents are read-only outside their own files, make no network calls beyond package installs, and never read or print secrets. Each project overrides the defaults in its project notes, a `## Planning` section in `CLAUDE.md` or `AGENTS.md`. Without one, the skills infer your setup from the context you already have (your docs layout, ticket files such as `ENG-123.md`, CI config), show you what they inferred, and propose the section. See [project-notes.md](planning/reference/project-notes.md). See [planning/reference/project-notes.md](planning/reference/project-notes.md).
+Other scripts in `planning/scripts/` (tests: `planning/scripts/tests/run.sh`):
+- `gate.sh` is the generic gate engine each plan copies; the plan's commands go in `gate.conf` (see `gate.conf.example`).
+- `new-subplan` writes a sub-plan skeleton with the standard sections filled in.
+- `overlaps` lists unfinished plans and open PRs that may overlap a new spec.
+- `context-report <session.jsonl>` shows where a session's context went: fixed load, thinking, output and tool results.
+
+Defaults: no ticket system, no commits, no PRs, no worktrees (sub-plans run one at a time); the top model tier is whatever you plan with (Opus or Sonnet). Agents are read-only outside their own files, make no network calls beyond package installs, and never read or print secrets. Each project overrides the defaults in its project notes, a `## Planning` section in `CLAUDE.md` or `AGENTS.md`. Without one, the skills infer your setup from the context you already have (your docs layout, ticket files such as `ENG-123.md`, CI config), show you what they inferred, and propose the section. See [project-notes.md](planning/reference/project-notes.md).
 
 ## Install
 

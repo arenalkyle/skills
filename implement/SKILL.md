@@ -36,7 +36,7 @@ The scripts are `<plan>/scripts/testlock.sh` and `${CLAUDE_SKILL_DIR}/../plannin
 
      Then:
      - Stop if the private area is missing or a fingerprint doesn't match `fingerprints.txt`.
-     - At `green`, holdout files that are present but not locked get locked now.
+     - At `green`, holdout files that are present but not locked get locked now; a missing holdout body is written by the reviewer at 3.6.
      - Dead agents are replaced by fresh ones. A replacement reviewer gets the previous review and the diff.
 
 2. **Pick who implements.** An implementer agent does every `kind: code` sub-plan. You may implement a sub-plan yourself only within the main-session limit (roles.md): under 50 lines, with the code given in the plan. Even then, the test author and reviewer stay separate agents.
@@ -44,11 +44,13 @@ The scripts are `<plan>/scripts/testlock.sh` and `${CLAUDE_SKILL_DIR}/../plannin
 3. **Run each ready sub-plan.** A sub-plan is ready when every `depends_on` is `done`. With `Isolation: worktree per sub-plan`, run ready sub-plans in parallel, one worktree each. With `one worktree per plan`, run them one at a time in that worktree. Otherwise, run them one at a time in the current checkout. When one starts, set `base_sha` to HEAD.
 
    Brief every agent with:
-   - the sub-plan path, `PLAN.md` and `SPEC.md`;
+   - the sub-plan path, `PLAN.md`, `SPEC.md` and the plan's `STANDARD.md` (a section reading `Standard.` means that file's section);
    - the checkout and the directory the gate runs from;
    - `base_sha`;
    - its roles.md row, plus "Safety";
    - "rtk command rewrites are normal", where the project uses rtk.
+
+   **Batch sub-plans** (layout.md) run each `## Batch` row as its own pass through 3.1-3.7, in parallel where isolation allows: the brief names the row, and every gate call adds the row number. Keep each row's status in the table and the frontmatter `status` at the least advanced row's.
 
    The test author and the reviewer also get "Keeping tests honest". The reviewer and the arbiter get the private area's path; implementer briefs leave it out. Update `status` at each stage.
 
@@ -58,7 +60,7 @@ The scripts are `<plan>/scripts/testlock.sh` and `${CLAUDE_SKILL_DIR}/../plannin
    4. **Green.** The implementer makes `gate.sh SP-NN green` pass. A reported `blocked` sets `status: blocked` and goes to step 5. When it reports a passing gate, set `status: green`.
    5. **Verify.** Check the fingerprint, then run the green gate yourself. If it fails, send it back to the implementer with the gate output.
    6. **Review.**
-      - Continue the same reviewer. It copies in the holdouts (roles.md "Holdout"); lock them right away, and replace the fingerprint.
+      - Continue the same reviewer. It writes the holdout bodies from `REVIEW-FOCUS.md` and copies them in (roles.md "Holdout"); lock them right away, and replace the fingerprint.
       - It runs the gate, then reviews by review.md and writes `reviews/SP-NN-review.md`.
       - Run `plan-lint file` on the review, and send it back if it fails.
       - On `approve`, set `status: reviewed`. A `blocked` verdict goes to a top-tier planner, or to the owner if it needs them.
