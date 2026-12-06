@@ -38,17 +38,17 @@ Reference: [layout](../planning/reference/layout.md), [roles](../planning/refere
    ```
    Round N · <decided> decided · <asked> asked now · <waiting> waiting on these
 
-   1. <question as one line>
+   **1. <question as one line>**
       a) <option>  ← recommended: <one-line reason, citing a fact>
       b) <option>
       c) <option>
 
-   2. ...
+   **2. ...**
 
    Reply like: 1a 2b 3 "your own answer"
    ```
 
-   Options sit directly under their question. Separate questions with a line holding only `·` (a middle dot): blank and non-breaking-space lines get stripped by the terminal renderer, so only a visible character keeps the gap.
+   Write each question line as bold (`**1. <question>**`), not as a plain `1.` list item: the terminal renderer squashes the gaps around markdown list items, so a plain numbered list loses its blank lines. Options sit directly under their question, and one blank line separates questions. No separator characters.
 
    - Each question offers 2-4 lettered options, and exactly one is marked recommended.
    - When a question needs a fact that's still `unverified`, check it now: read it yourself, or send it to a Haiku verifier (evidence.md). Ask the rest of the frontier meanwhile. Only questions downstream of that fact wait.
