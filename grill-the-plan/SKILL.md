@@ -39,11 +39,8 @@ Reference: [layout](../planning/reference/layout.md), [roles](../planning/refere
    Round N · <decided> decided · <asked> asked now · <waiting> waiting on these
 
    1. <question as one line>
-
       a) <option>  ← recommended: <one-line reason, citing a fact>
-
       b) <option>
-
       c) <option>
 
    2. ...
@@ -51,7 +48,7 @@ Reference: [layout](../planning/reference/layout.md), [roles](../planning/refere
    Reply like: 1a 2b 3 "your own answer"
    ```
 
-   Put a blank line between the question and its options, and between options, so each reads on its own.
+   Options sit directly under their question. Leave exactly one blank line between questions.
 
    - Each question offers 2-4 lettered options, and exactly one is marked recommended.
    - When a question needs a fact that's still `unverified`, check it now: read it yourself, or send it to a Haiku verifier (evidence.md). Ask the rest of the frontier meanwhile. Only questions downstream of that fact wait.
