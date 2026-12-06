@@ -22,7 +22,7 @@ findings/      CLAIMS.md (the claims ledger, evidence.md); NN-<slug>.md research
 adrs/          draft ADRs; promoted to the repo's ADR folder once the owner approves
 sub-plans/     SP-NN-<slug>.md, one per sub-agent run; frontmatter is the source of truth for status
 tests/         TEST-PLAN.md, locks/SP-NN.sha256, locks/SP-NN.arbiter
-scripts/       gate.sh and testlock.sh (copied, never edited), gate.conf (this plan's commands), helpers
+scripts/       gate.ts and testlock.ts (copied, never edited), gate-conf.ts (this plan's commands), helpers
 reviews/       SP-NN-review.md, FINAL-review.md
 handoffs/      SP-NN-handoff.md (or where the project notes put handoffs)
 ```
@@ -38,7 +38,7 @@ Create a folder only when something goes in it.
 **Spec:** SPEC.md (or path). Executors read both.
 **Architecture:** 2-3 sentences.
 **Tech stack:** key languages, libraries, test tools.
-**Gate:** `<absolute plan path>/scripts/gate.sh SP-NN red|green`, run from the checkout root.
+**Gate:** `<absolute plan path>/node scripts/gate.ts SP-NN red|green`, run from the checkout root.
 **Execution:** isolation, commits and PRs from the project notes, in one line.
 **Review Focus:** kept in the private area (count: N).
 
@@ -77,7 +77,7 @@ Exact paths and sections: SPEC.md sections, decisions, the one existing file who
 - Create: `path`
 - Modify: `path:lines`
 - Test: `path`
-- Lock: the files `testlock.sh` freezes after the test review: these test files, plus the shared fixtures and test config they rely on. A file another sub-plan already locks is not locked again; this sub-plan adds its tests in its own test file, or depends on that sub-plan.
+- Lock: the files `testlock.ts` freezes after the test review: these test files, plus the shared fixtures and test config they rely on. A file another sub-plan already locks is not locked again; this sub-plan adds its tests in its own test file, or depends on that sub-plan.
 
 ## Interfaces
 - Consumes: exact signatures from earlier sub-plans.
@@ -89,7 +89,7 @@ Visible tests, each: name, assertions with the spec's exact values (formula resu
 ## Steps
 - [ ] The project's required first step, if any (for example, a read-back).
 - [ ] One action each, ending on a checkable result: a command and the output that means it passed.
-- [ ] Last: `gate.sh SP-NN green` prints its PASS line.
+- [ ] Last: `node gate.ts SP-NN green` prints its PASS line.
 
 ## Gate
 Standard.
@@ -106,7 +106,7 @@ Standard.
 
 `Standard.` as a section's whole body means that section of the plan's `STANDARD.md`. Write a section out only when this sub-plan differs. `scripts/new-subplan <plan> SP-NN <slug> <kind> <repo> <model> [deps] [--batch]` writes this skeleton with the standard sections filled.
 
-**Batch sub-plans.** When several sub-plans would be the same change applied to different files, write one sub-plan with a `## Batch` table after Steps. Every row gets its own agent and runs `gate.sh SP-NN green <row>`. The orchestrator keeps each row's status in the table; the frontmatter `status` is the least advanced row's.
+**Batch sub-plans.** When several sub-plans would be the same change applied to different files, write one sub-plan with a `## Batch` table after Steps. Every row gets its own agent and runs `node gate.ts SP-NN green <row>`. The orchestrator keeps each row's status in the table; the frontmatter `status` is the least advanced row's.
 
 ```markdown
 ## Batch
@@ -148,16 +148,16 @@ updated: YYYY-MM-DD
 ```
 The repo's own `STATUS.md` gets one pointer line to this file, not a copy.
 
-## gate.sh
+## gate.ts
 
-`<plan>/scripts/gate.sh SP-NN red|green [row]`, run from the checkout root, exits non-zero on any failure. It is the generic engine from the planning skill's `scripts/gate.sh`, copied unchanged. The plan's own commands go in `scripts/gate.conf`, written from the project notes' Gate section to the contract in `scripts/gate.conf.example`: a `profile_of` mapping from `repo:` to a profile, and per profile `_tests` (JUnit XML into a folder), and optionally `_build`, `_mutation`, `_markers`/`_globs` and `_docs`, plus optional `check_SP_NN` functions for one sub-plan's extra checks. When the project notes keep shared profiles, `gate.conf` sources them and adds only the `check_SP_NN` functions.
+`node <plan>/scripts/gate.ts SP-NN red|green [row]`, run from the checkout root, exits non-zero on any failure. It is the generic engine from the planning skill's `scripts/gate.ts`, copied unchanged. The plan's own commands go in `scripts/gate-conf.ts`, written from the project notes' Gate section to the contract in `scripts/gate-conf.example.ts`: a exported `profileOf` mapping `repo:` to a `Profile` (`tests` writing JUnit XML into a folder; optional `build`, `mutation`, `markers`/`globs` and `docs`) and a `checks` map of one sub-plan's extra checks keyed by id. When the project notes keep shared profiles, `gate-conf.ts` imports them and adds only the `checks`.
 
 - **red** (`kind: code`): runs the tests and passes only when every TEST-PLAN test name for the sub-plan appears in the JUnit report, each `Red: fails` test fails on an assertion (not a compile error or missing symbol) and each `Red: passes` test passes. Other kinds have no red step.
-- **green**, `kind: code`: `testlock.sh verify`; `_build`; every test passes; every TEST-PLAN name shows as passed (exit code alone doesn't count); no new `_markers` match since `base_sha`, untracked files included; no `STUB(SP-NN)`; `_mutation`.
-- **green**, `kind: config`: `testlock.sh verify` when locked, `_build`, and the TEST-PLAN tests when it has any. `kind: docs`: `_docs` on the files changed since `base_sha`, or on the batch row's files.
-- Every green run ends with `check_SP_NN`, when gate.conf defines it.
+- **green**, `kind: code`: `node testlock.ts verify`; `_build`; every test passes; every TEST-PLAN name shows as passed (exit code alone doesn't count); no new `_markers` match since `base_sha`, untracked files included; no `STUB(SP-NN)`; `_mutation`.
+- **green**, `kind: config`: `node testlock.ts verify` when locked, `_build`, and the TEST-PLAN tests when it has any. `kind: docs`: `_docs` on the files changed since `base_sha`, or on the batch row's files.
+- Every green run ends with the sub-plan's `checks` entry, when it has one.
 
-Before every gate run the orchestrator compares `testlock.sh fingerprint <plan> SP-NN` with its line in `fingerprints.txt`. A mismatch means the gate, lock or allow list was edited: stop and report.
+Before every gate run the orchestrator compares `node testlock.ts fingerprint <plan> SP-NN` with its line in `fingerprints.txt`. A mismatch means the gate, lock or allow list was edited: stop and report.
 
 ## Isolation, commits and PRs
 

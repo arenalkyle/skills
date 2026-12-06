@@ -36,12 +36,12 @@ status: todo
 ## Tests
 
 ## Steps
-- [ ] Last: \`gate.sh $id green\` prints its PASS line.
+- [ ] Last: \`gate.ts $id green\` prints its PASS line.
 
 EOF
   if (( batch )); then cat <<'EOF'
 ## Batch
-One agent per row; each runs `gate.sh SP-NN green <row>`.
+One agent per row; each runs `node gate.ts SP-NN green <row>`.
 
 | Row | Files | Status |
 |---|---|---|

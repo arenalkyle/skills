@@ -16,7 +16,7 @@ Reference: [layout, templates, gate and branches](reference/layout.md) and [role
 
 1. **Find the spec.** A `SPEC.md` from `/grill-the-plan`, a design doc, or a ticket with acceptance criteria. Done when every requirement has a `verify` kind and decided failure behavior. A `test` requirement names an input and an expected result; the other kinds are `owner check` and `review`. `SPEC.md` also has a `## Reality check` (tools on the default branch, measured baselines, overlapping work); plan-lint warns when it's missing. List each requirement that falls short, and a missing reality check, and ask the owner to run `/grill-the-plan` on them. Finding them mid-plan costs the planning context.
 
-2. **Open the plan folder** from the layout, and the private area. Copy `${CLAUDE_SKILL_DIR}/scripts/testlock.sh` and `gate.sh` into its `scripts/`, and `${CLAUDE_SKILL_DIR}/reference/standard-sections.md` to `STANDARD.md`, so the plan carries its own tools. Write `STATUS.md` at stage `planning`. Link or copy the spec into `SPEC.md`.
+2. **Open the plan folder** from the layout, and the private area. Copy `${CLAUDE_SKILL_DIR}/scripts/testlock.ts` and `gate.ts` into its `scripts/`, and `${CLAUDE_SKILL_DIR}/reference/standard-sections.md` to `STANDARD.md`, so the plan carries its own tools. Write `STATUS.md` at stage `planning`. Link or copy the spec into `SPEC.md`.
 
 3. **Read the code.** Find the files the spec touches, one existing file per pattern to follow, and the real build, test and lint commands. Record in `findings/00-codebase.md` only what a lookup would not show: conventions, gotchas, the why. A sweep question ("which of these 50 items are CI wiring?", "which repos have CI?") goes to an Explore agent that answers in at most 10 lines. Read only the claims the spec's requirements cite. Done when every requirement maps to a file path.
 
@@ -49,7 +49,7 @@ Reference: [layout, templates, gate and branches](reference/layout.md) and [role
 
 7. **Review Focus.** In the private area, write `REVIEW-FOCUS.md`: the inputs or failure modes the spec implies that no visible test exercises, most likely first. Cover sub-plans with formulas, concurrency, security, parsing or persistence, up to 5 per plan. Write each as a holdout spec: sub-plan, test name, input, expected value (computed, as in step 6) and the failure mode it catches. The reviewer writes the test body after green, against the real fakes (roles.md "Holdout"). Put the count in `PLAN.md`.
 
-8. **Write `scripts/gate.conf`** to layout.md "gate.sh" and `${CLAUDE_SKILL_DIR}/scripts/gate.conf.example`, from the project notes' Gate section. When the notes keep shared profiles, source them and write only the `check_SP_NN` functions. Run `gate.sh` in `red` mode on the current code, in a scratch export or worktree (never the main checkout): a red result is fine, but the script must not crash.
+8. **Write `scripts/gate-conf.ts`** to layout.md "gate.ts" and `${CLAUDE_SKILL_DIR}/scripts/gate-conf.example.ts`, from the project notes' Gate section. When the notes keep shared profiles, import them and write only the `checks` entries. Run `node gate.ts` in `red` mode on the current code, in a scratch export or worktree (never the main checkout): a red result is fine, but the script must not crash.
 
 9. **Self-review.** Fix each issue in place:
    - **Coverage:** every requirement has a TEST-PLAN row and a sub-plan.

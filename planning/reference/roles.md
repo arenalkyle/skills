@@ -41,7 +41,7 @@ These hold for every agent:
 ## Keeping tests honest
 
 1. **Separate authors.** For every `kind: code` sub-plan, the test author and the implementer are different agents.
-2. **Red for the right reason.** Stubs carry the real signatures, return a typed placeholder the assertions can run against, and are marked `STUB(SP-NN)`. A stub that throws fails the red gate. A test that already passes is marked `Red: passes` in TEST-PLAN.md, and the reviewer approves it. The test author runs `gate.sh SP-NN red` until it passes.
+2. **Red for the right reason.** Stubs carry the real signatures, return a typed placeholder the assertions can run against, and are marked `STUB(SP-NN)`. A stub that throws fails the red gate. A test that already passes is marked `Red: passes` in TEST-PLAN.md, and the reviewer approves it. The test author runs `gate.ts SP-NN red` until it passes.
 3. **Review, then lock.** The reviewer checks:
    - each assertion from the sub-plan's Tests section appears with its exact value;
    - tests use real collaborators where the project's rules ask for them;
@@ -51,7 +51,7 @@ These hold for every agent:
 4. **Holdout.** After the implementer reports green, the reviewer writes each holdout spec in `REVIEW-FOCUS.md` (input, expected value, failure mode) as a test body against the real fakes, saves it to `holdout/SP-NN/<repo path>` in the private area, and copies it into the checkout. The orchestrator locks those files too. Code that passes the visible tests but fails the holdouts was fitted to the tests, not the spec.
 5. **Evidence over verdicts.** A review counts only when it follows [review.md](review.md).
 
-These defenses stop accidental and lazy edits by cooperative agents, not a determined adversary. Where the project has CI, a required check that runs `testlock.sh verify` is the backstop.
+These defenses stop accidental and lazy edits by cooperative agents, not a determined adversary. Where the project has CI, a required check that runs `node testlock.ts verify` is the backstop.
 
 ## Test, implementation or plan: which is wrong?
 

@@ -15,7 +15,7 @@ Reference:
 - [evidence](../planning/reference/evidence.md)
 - [project notes](../planning/reference/project-notes.md)
 
-The scripts are `<plan>/scripts/testlock.sh` and `${CLAUDE_SKILL_DIR}/../planning/scripts/plan-lint`. The project notes decide isolation, commits, PRs and tickets. Their defaults: no worktrees, no commits, no PRs, no tickets.
+The scripts are `node <plan>/scripts/testlock.ts` and `${CLAUDE_SKILL_DIR}/../planning/scripts/plan-lint`. The project notes decide isolation, commits, PRs and tickets. Their defaults: no worktrees, no commits, no PRs, no tickets.
 
 ## Steps
 
@@ -60,10 +60,10 @@ The scripts are `<plan>/scripts/testlock.sh` and `${CLAUDE_SKILL_DIR}/../plannin
 
    The test author and the reviewer also get "Keeping tests honest". The reviewer and the arbiter get the private area's path; implementer briefs leave it out. Update `status` at each stage.
 
-   1. **Red.** The test author does the project's first step, if any, then writes the visible tests and stubs. It writes its guesses to `findings/SP-NN-guesses.md`. Run `gate.sh SP-NN red` yourself. Send any guess that would change a file, a signature or an assertion to a top-tier planner before going on. Set `status: red`.
+   1. **Red.** The test author does the project's first step, if any, then writes the visible tests and stubs. It writes its guesses to `findings/SP-NN-guesses.md`. Run `node gate.ts SP-NN red` yourself. Send any guess that would change a file, a signature or an assertion to a top-tier planner before going on. Set `status: red`.
    2. **Test review.** The reviewer checks the tests against roles.md "Review, then lock". Wrong tests go back to the test author. Done when the reviewer approves every test, including each `Red: passes`.
-   3. **Lock.** Run `testlock.sh lock <plan> SP-NN <Lock paths>`. Write the fingerprint to `fingerprints.txt`. Set `status: locked`.
-   4. **Green.** The implementer makes `gate.sh SP-NN green` pass. A reported `blocked` sets `status: blocked` and goes to step 5. When it reports a passing gate, set `status: green`.
+   3. **Lock.** Run `node testlock.ts lock <plan> SP-NN <Lock paths>`. Write the fingerprint to `fingerprints.txt`. Set `status: locked`.
+   4. **Green.** The implementer makes `node gate.ts SP-NN green` pass. A reported `blocked` sets `status: blocked` and goes to step 5. When it reports a passing gate, set `status: green`.
    5. **Verify.** Check the fingerprint, then run the green gate yourself. If it fails, send it back to the implementer with the gate output.
    6. **Review.**
       - Continue the same reviewer. It writes the holdout bodies from `REVIEW-FOCUS.md` and copies them in (roles.md "Holdout"); lock them right away, and replace the fingerprint.
@@ -74,7 +74,7 @@ The scripts are `<plan>/scripts/testlock.sh` and `${CLAUDE_SKILL_DIR}/../plannin
       - With `Commits: one per sub-plan`, commit. With a worktree per sub-plan, merge the commit into the plan branch and rerun the gate there.
       - Set `status: done`, and update `STATUS.md`.
 
-4. **Final review.** When every sub-plan is `done`, set the stage to `final review`. Run every sub-plan's green gate, `testlock.sh verify <plan> all` and `plan-lint`. Then a top-tier final reviewer reviews the whole change by review.md, against `SPEC.md`, `REVIEW-FOCUS.md` and `decisions/`, and writes `reviews/FINAL-review.md`. Its findings become new sub-plans that go through the same loop. Add recurring findings to the review-history file (review.md "Closing the loop").
+4. **Final review.** When every sub-plan is `done`, set the stage to `final review`. Run every sub-plan's green gate, `node testlock.ts verify <plan> all` and `plan-lint`. Then a top-tier final reviewer reviews the whole change by review.md, against `SPEC.md`, `REVIEW-FOCUS.md` and `decisions/`, and writes `reviews/FINAL-review.md`. Its findings become new sub-plans that go through the same loop. Add recurring findings to the review-history file (review.md "Closing the loop").
 
 5. **Disputes**, at any point.
    - Run `plan-lint file` on the dispute, and return it to its author if it fails.

@@ -3,7 +3,7 @@
 Planning copies this file into the plan folder as `STANDARD.md`. A sub-plan section whose whole body is `Standard.` means the text below, with `SP-NN` as that sub-plan's id. A sub-plan that needs something different writes its own section instead.
 
 ## Gate
-`<plan>/scripts/gate.sh SP-NN green` from the checkout root of the sub-plan's `repo`. A batch row runs `gate.sh SP-NN green <row>`. Green is the line `GATE PASS SP-NN green` and exit code 0.
+`node <plan>/scripts/gate.ts SP-NN green` from the checkout root of the sub-plan's `repo`. A batch row runs `node gate.ts SP-NN green <row>`. Green is the line `GATE PASS SP-NN green` and exit code 0.
 
 ## Report
 Report the gate output tail, the files you changed, and any guesses you made. Don't commit, and leave `status` to the orchestrator.

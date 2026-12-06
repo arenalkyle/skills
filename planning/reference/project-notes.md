@@ -31,6 +31,6 @@ Where nothing settles a topic, the default applies. Never block on a missing top
 | Gate | build, test and lint commands; each test runner's machine-readable report and how to read test names from it; mutation task; skip-marker patterns; docs checks | ask the owner while planning, then propose the line for the notes |
 | Review history | a file of recurring review findings (review.md "Closing the loop") | `docs/review-history.md`, created on first use |
 | Writing | style guides for docs, PR text and user-facing text | none |
-| CI backstop | a CI check that runs `testlock.sh verify` | none |
+| CI backstop | a CI check that runs `node testlock.ts verify` | none |
 
 When planning hits a gap in the notes, it asks the owner and then proposes the line for the notes file. It never invents a convention.

@@ -12,7 +12,7 @@ Personal Claude Code skills, used in every project.
 `planning/scripts/plan-lint` checks plan folders and agent reports deterministically: evidence quotes, structure, factual findings and size caps.
 
 Other scripts in `planning/scripts/` (tests: `planning/scripts/tests/run.sh`):
-- `gate.sh` is the generic gate engine each plan copies; the plan's commands go in `gate.conf` (see `gate.conf.example`).
+- `gate.ts` is the generic gate engine each plan copies; the plan's commands go in `gate-conf.ts` (see `gate-conf.example.ts`).
 - `new-subplan` writes a sub-plan skeleton with the standard sections filled in.
 - `overlaps` lists unfinished plans and open PRs that may overlap a new spec.
 - `context-report <session.jsonl>` shows where a session's context went: fixed load, thinking, output and tool results.

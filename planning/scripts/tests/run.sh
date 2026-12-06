@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for gate.sh, new-subplan, plan-lint's sub-plan and spec checks, and overlaps. Run: tests/run.sh
+# Tests for gate.ts, new-subplan, plan-lint's sub-plan and spec checks, and overlaps. Run: tests/run.sh
 set -uo pipefail
 S="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REF="$S/../reference"
@@ -17,7 +17,7 @@ expect() { # name, expected exit (0|nonzero), grep pattern or "", command...
 
 # --- plan folder ---
 P="$T/plans/2026-01-01-demo"; mkdir -p "$P"/{scripts,tests}
-cp "$S/gate.sh" "$S/testlock.sh" "$P/scripts/"
+cp "$S/gate.ts" "$S/testlock.ts" "$P/scripts/"
 cp "$REF/standard-sections.md" "$P/STANDARD.md"
 printf -- '---\nupdated: 2099-01-01\n---\n# Demo status\n- **Stage:** planning\n' >"$P/STATUS.md"
 
@@ -61,7 +61,7 @@ expect "empty Overlaps fails" 1 'R701.*Overlaps' python3 "$S/plan-lint" "$P" "$T
 printf '### Overlaps\n- none\n' >>"$P/SPEC.md"
 expect "full reality check passes" 0 '0 error' python3 "$S/plan-lint" "$P" "$T"
 
-# --- gate.sh in a scratch repo ---
+# --- gate.ts in a scratch repo ---
 R="$T/repo"; mkdir -p "$R"; cd "$R" || exit 1
 git init -q; git config user.email t@t; git config user.name t
 echo base >a.md; git add .; git commit -qm base; base=$(git rev-parse HEAD)
@@ -73,39 +73,46 @@ cat >"$P/tests/TEST-PLAN.md" <<'EOF'
 | §1 | test | `keeps` | passes | SP-01 |
 EOF
 # The fake runner reads $T/state: red, green, or broken.
-cat >"$P/scripts/gate.conf" <<EOF
-profile_of() { case \$1 in app) echo app ;; esac; }
-ASSERTION_RE='AssertionError'
-app_markers='\.skip\b'; app_globs=('*.js')
-app_tests() {
-  case \$(cat "$T/state") in
-    red)    f='<failure type="AssertionError" message="2 != 3"/>' ;;
-    broken) f='<error type="ReferenceError" message="w is not defined"/>' ;;
-    *)      f='' ;;
-  esac
-  printf '<testsuite><testcase classname="w" name="adds">%s</testcase><testcase classname="w" name="keeps"/></testsuite>' "\$f" >"\$1/r.xml"
-}
-app_docs() { for f; do grep -q BAD "\$f" && return 1; done; return 0; }
-check_SP_02() { (( \${#BATCH_FILES[@]} )) || return 0; [[ \${BATCH_FILES[0]} == b.md ]] || [[ \${BATCH_FILES[0]} == a.md ]]; }
+export T
+cat >"$P/scripts/gate-conf.ts" <<'EOF'
+import { readFileSync, writeFileSync } from 'node:fs';
+export class GateFail extends Error {}
+export const fail = (m: string): never => { throw new GateFail(m); };
+export interface Profile { tests?: (d: string, log: number) => void; docs?: (f: readonly string[]) => boolean; markers?: RegExp; globs: readonly string[] }
+export const ASSERTION_RE = /AssertionError/;
+const app: Profile = {
+  tests(dir) {
+    const f = { red: '<failure type="AssertionError" message="2 != 3"/>', broken: '<error type="ReferenceError" message="w is not defined"/>' }[readFileSync(`${process.env['T']}/state`, 'utf8').trim()] ?? '';
+    writeFileSync(`${dir}/r.xml`, `<testsuite><testcase classname="w" name="adds">${f}</testcase><testcase classname="w" name="keeps"/></testsuite>`);
+  },
+  docs: (files) => files.every((f) => !readFileSync(f, 'utf8').includes('BAD')),
+  markers: /\.skip\b/,
+  globs: ['*.js'],
+};
+export const profileOf = (repo: string): Profile | undefined => (repo === 'app' ? app : undefined);
+export interface CheckContext { batchFiles: readonly string[] }
+export const checks: Record<string, (c: CheckContext) => void> = {
+  'SP-02': (c) => { if (c.batchFiles.length > 0 && !['a.md', 'b.md'].includes(c.batchFiles[0] ?? '')) fail('check_SP_02'); },
+};
 EOF
-G="$P/scripts/gate.sh"
-echo red >"$T/state";    expect "red: assertion failure passes red" 0 'GATE PASS SP-01 red' "$G" SP-01 red
-echo broken >"$T/state"; expect "red: compile-style error fails red" 1 'must fail on an assertion, got error' "$G" SP-01 red
-echo green >"$T/state";  expect "red: passing test fails red" 1 'got passed' "$G" SP-01 red
+G="$P/scripts/gate.ts"
+echo red >"$T/state";    expect "red: assertion failure passes red" 0 'GATE PASS SP-01 red' node "$G" SP-01 red
+echo broken >"$T/state"; expect "red: compile-style error fails red" 1 'must fail on an assertion, got error' node "$G" SP-01 red
+echo green >"$T/state";  expect "red: passing test fails red" 1 'got passed' node "$G" SP-01 red
 mkdir -p tests; echo 't' >tests/w.test.js
-"$P/scripts/testlock.sh" lock "$P" SP-01 tests/w.test.js >/dev/null 2>&1
-expect "green passes" 0 'GATE PASS SP-01 green' "$G" SP-01 green
-echo 'it.skip(1)' >new.js;  expect "green: new skip marker fails" 1 'marker' "$G" SP-01 green; rm new.js
-echo '// STUB(SP-01)' >s.js; expect "green: STUB marker fails" 1 'STUB' "$G" SP-01 green; rm s.js
-echo 'x' >>tests/w.test.js; expect "green: locked test edit fails" 1 'locked' "$G" SP-01 green
+node "$P/scripts/testlock.ts" lock "$P" SP-01 tests/w.test.js >/dev/null 2>&1
+expect "green passes" 0 'GATE PASS SP-01 green' node "$G" SP-01 green
+echo 'it.skip(1)' >new.js;  expect "green: new skip marker fails" 1 'marker' node "$G" SP-01 green; rm new.js
+echo '// STUB(SP-01)' >s.js; expect "green: STUB marker fails" 1 'STUB' node "$G" SP-01 green; rm s.js
+echo 'x' >>tests/w.test.js; expect "green: locked test edit fails" 1 'locked' node "$G" SP-01 green
 git checkout -q -- . 2>/dev/null; echo 't' >tests/w.test.js
-echo red >"$T/state"; expect "green: failing test fails" 1 'a test failed' "$G" SP-01 green
+echo red >"$T/state"; expect "green: failing test fails" 1 'a test failed' node "$G" SP-01 green
 echo ok >b.md; echo ok >c.md
-expect "docs batch row passes" 0 'GATE PASS SP-02 row 2 green' "$G" SP-02 green 2
-echo BAD >c.md; expect "docs batch row with bad file fails" 1 'app_docs' "$G" SP-02 green 2
-expect "unknown batch row fails" 1 'no row 9' "$G" SP-02 green 9
-expect "docs whole-diff check sees c.md" 1 'app_docs' "$G" SP-02 green
-mv "$P/scripts/gate.conf" "$T/conf"; expect "missing gate.conf fails" 1 'missing' "$G" SP-01 green; mv "$T/conf" "$P/scripts/gate.conf"
+expect "docs batch row passes" 0 'GATE PASS SP-02 row 2 green' node "$G" SP-02 green 2
+echo BAD >c.md; expect "docs batch row with bad file fails" 1 'docs check failed' node "$G" SP-02 green 2
+expect "unknown batch row fails" 1 'no row 9' node "$G" SP-02 green 9
+expect "docs whole-diff check sees c.md" 1 'docs check failed' node "$G" SP-02 green
+mv "$P/scripts/gate-conf.ts" "$T/conf"; expect "missing gate-conf.ts fails" 1 'missing' node "$G" SP-01 green; mv "$T/conf" "$P/scripts/gate-conf.ts"
 
 # --- overlaps ---
 expect "overlaps lists unfinished plan" 0 '2026-01-01-demo · grilled' "$S/overlaps" "$T/plans"
