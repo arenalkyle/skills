@@ -48,7 +48,7 @@ Reference: [layout](../planning/reference/layout.md), [roles](../planning/refere
    Reply like: 1a 2b 3 "your own answer"
    ```
 
-   Options sit directly under their question. Separate questions with a line holding one non-breaking space (U+00A0): the terminal's markdown renderer collapses plain blank lines between numbered items, so a normal blank line shows as no gap.
+   Options sit directly under their question. Separate questions with a line holding only `·` (a middle dot): blank and non-breaking-space lines get stripped by the terminal renderer, so only a visible character keeps the gap.
 
    - Each question offers 2-4 lettered options, and exactly one is marked recommended.
    - When a question needs a fact that's still `unverified`, check it now: read it yourself, or send it to a Haiku verifier (evidence.md). Ask the rest of the frontier meanwhile. Only questions downstream of that fact wait.
