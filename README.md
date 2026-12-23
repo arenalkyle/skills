@@ -8,6 +8,7 @@ Personal Claude Code skills, used in every project.
 | `/planning` | Turns a settled spec into a plan folder of self-contained sub-plans, sized for one sub-agent each. |
 | `/implement` | Builds an approved plan, one sub-plan at a time: red tests, test review, locked tests, green code, gate, review. |
 | `/chief-alone`, `/chief-together` | Chief-of-staff modes for running several tickets through sub-agents. |
+| `/dictator` | The main session only directs: sub-agents plan, build, review and land the work, passing findings to each other. |
 
 `planning/scripts/plan-lint` checks plan folders and agent reports deterministically: evidence quotes, structure, factual findings and size caps.
 
@@ -23,7 +24,7 @@ Defaults: no ticket system, no commits, no PRs, no worktrees (sub-plans run one 
 
 ```bash
 git clone git@github.com:arenalkyle/skills.git
-for s in grill-the-plan planning implement chief-alone chief-together; do ln -s "$PWD/skills/$s" ~/.claude/skills/$s; done
+for s in grill-the-plan planning implement chief-alone chief-together dictator; do ln -s "$PWD/skills/$s" ~/.claude/skills/$s; done
 ```
 
 Current state: [STATUS.md](STATUS.md).
