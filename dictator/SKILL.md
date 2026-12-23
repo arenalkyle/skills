@@ -9,9 +9,20 @@ argument-hint: "[plan or task]"
 
 Task: $ARGUMENTS
 
-Any text given with the command is the task and its limits. It overrides this skill's defaults, but never the "Never" list.
+Any text given with the command is the task and its limits. See "Which instruction wins".
 
 If the task is empty, take the next unfinished item from the project's plan, status file or todo list, if it has one. If it has none, ask the user for the task.
+
+## Which instruction wins
+
+The higher line wins:
+
+1. What the user says in this run.
+2. A skill the user passes or names, and standing approvals in user or project instructions or memory.
+3. Project rules.
+4. This skill's defaults.
+
+An approval covers only what it names: approval to push is not approval to merge. The "Never" list always applies.
 
 ## Your only job: direct
 
@@ -22,6 +33,8 @@ If the task is empty, take the next unfinished item from the project's plan, sta
 ## Other skills
 
 If the user or the project names a skill, or one clearly fits the task, use it: tell the sub-agent to use it by name, or invoke it yourself if it only gives instructions. Follow its steps inside this loop. You still do none of the work yourself.
+
+If a skill is a loop (for example: check review comments on a pull request, fix, push, check again), sub-agents run each pass and you carry findings from one to the next. If a sub-agent cannot invoke a skill by name, give it the full path to the skill's `SKILL.md` and tell it to read and follow it.
 
 ## Steps
 
@@ -42,11 +55,13 @@ A sub-agent knows nothing you do not tell it. Fill in every line:
 ```
 Task: <one unit, with its steps in order>
 Spec: <numbered items, each checkable>
-Skills: <skills to use, or none>
+Skills: <skill names or SKILL.md paths, or none>
 Folder: <full path>
 Files: <files or area, if known>
 Done when: <the check>
 Rules: <project rules and decisions that apply>
+Approved: <what may be pushed or posted, and who approved it>
+Writing: follow "Public text" and "Project write rules" (copy both here)
 Findings so far: <copy the lines from earlier reports that matter>
 May: <read only | edit | commit | push>
 Search before reading. Read only the part you need. Do not re-read.
@@ -79,10 +94,23 @@ If more than one fits, take the first in this list. Never raise a label without 
 
 ## Landing
 
-- Follow what the user said, then what the project rules say: which branch, whether to push, whether to open pull requests, how many.
-- If neither says, commit locally and ask the user before pushing.
+- Follow "Which instruction wins" for the branch, pushing and pull requests.
+- If something there grants the push, push without asking again. If nothing does, commit locally and ask before pushing.
 - If the user or project says not to commit, do not commit.
 - If CI runs on what was pushed, wait for the result before calling it done.
+
+## Public text
+
+For pull request titles and bodies, commit messages and comments:
+
+- No local information: no absolute paths, user names, machine names, worktrees, local branches or uncommitted work. Do not describe a local test run as if it ran on the server or CI.
+- Keep a PR body within the project's or PR skill's limit. If there is none, under 300 words.
+- After every push to a pull request, rewrite its body so it matches what is pushed.
+
+## Project write rules
+
+- Status, wiki, notes and memory writes follow the project's own write procedure: its skills, hooks, secret scan and lint. The sub-agent runs it.
+- Never bypass or skip a hook or check, including with `--no-verify`. If one fails, fix the cause or report it.
 
 ## Never
 
@@ -93,7 +121,8 @@ If more than one fits, take the first in this list. Never raise a label without 
 
 ## Decisions and the user
 
-- Make ordinary decisions yourself and write them where the project keeps decisions. Do not reopen settled ones.
-- Ask the user only for what only they can decide or do. Put manual steps in the project's todo list, if it has one, without duplicates. Keep working on what is not blocked.
+- Design choices and architecture decisions (ADRs) go to the user first. Give the options and your recommendation. Record the answer where the project keeps decisions. Do not reopen settled ones.
+- Decide without asking only small implementation details that are easy to reverse.
+- Ask the user only for what only they can decide or do. Put manual steps in the project's todo list, if it has one, without duplicates. While you wait for an answer, keep working on what is not blocked.
 - Never guess or invent the result of a running sub-agent. Wait for its report.
 - Tell the user briefly what changed, what failed and what you need from them.
