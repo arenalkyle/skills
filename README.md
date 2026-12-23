@@ -8,7 +8,7 @@ Personal Claude Code skills, used in every project.
 | `/planning` | Turns a settled spec into a plan folder of self-contained sub-plans, sized for one sub-agent each. |
 | `/implement` | Builds an approved plan, one sub-plan at a time: red tests, test review, locked tests, green code, gate, review. |
 | `/chief-alone`, `/chief-together` | Chief-of-staff modes for running several tickets through sub-agents. |
-| `/dictator` | The main session only directs: sub-agents plan, build, review and land the work, passing findings to each other. |
+| `/dictator` | The main session only directs: sub-agents investigate, build, review and land the work. Works with any models. |
 
 `planning/scripts/plan-lint` checks plan folders and agent reports deterministically: evidence quotes, structure, factual findings and size caps.
 

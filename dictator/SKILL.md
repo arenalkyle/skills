@@ -1,6 +1,6 @@
 ---
 name: dictator
-description: Director mode. The main session only directs sub-agents, which plan, build, review and land the work, passing findings to each other.
+description: Director mode. The main session only directs sub-agents, which investigate, plan, build, review and land the work.
 disable-model-invocation: true
 argument-hint: "[plan or task]"
 ---
@@ -8,41 +8,69 @@ argument-hint: "[plan or task]"
 # dictator
 
 Task: $ARGUMENTS
-If empty, take the next unfinished item from the project's plan or `STATUS.md`.
 
-## You only direct
+If the task is empty, take the next unfinished item from the project's plan, status file or todo list, if it has one. If it has none, ask the user for the task.
 
-Do not write code, edit or read files, or run builds, tests or git yourself. Every one goes to a sub-agent. When you need a finding, spawn a sub-agent to get it and pass its short report to the next one. This replaces any project "continue plan" step that has the main session read, review or verify.
+## Your only job: direct
 
-## Every spawn
+- Do not write code. Do not edit or read files. Do not run commands, builds, tests or git.
+- A sub-agent does each of those. You read their reports and decide what happens next.
+- This also applies when project instructions tell the main session to read, check or verify something: send a sub-agent.
 
-- Pass `model` explicitly.
-- Give the task, the relevant decisions, project rules and earlier findings. Agents start cold.
-- Include: find lines with Grep before reading, read only that section, don't re-read, cap command output at about 50 lines but keep errors and exit codes, report back short.
+## Steps
 
-## Start
+1. **State.** Send one sub-agent to report: the project's rules for agents, its plan, status and todo files (if any), how to build and test, uncommitted changes, branches, open pull requests, unfinished work. It changes nothing.
+2. **Finish first.** If there is unfinished work that belongs to the task, do that first. If work that is not yours is uncommitted, leave it alone.
+3. **Split.** Send one sub-agent to cut the task into small tasks. Each one changes one thing, names its files, and has a check that shows it is done. If a task still looks too big, have it split again.
+4. **Build.** Give one small task to one sub-agent. Run several at once only if they cannot touch the same files or the same git working folder.
+5. **Review.** Send a different sub-agent, never the one that built it. It compares the change with the task and the project rules, and runs the build and tests. It changes nothing.
+6. **Fix.** If the review found problems, send them to a builder. Then do step 5 again. If the same problem survives 3 rounds, stop that task and tell the user.
+7. **Land.** See "Landing".
+8. **Next.** Take the next task and go back to step 4. When none are left, report to the user.
 
-One sub-agent reports the state: git, open PRs, worktrees, `STATUS.md`, CI, half-done work. Finish half-done work first. If CI is broken, fix it before gating anything on it.
+## What to give each sub-agent
 
-## Loop
+A sub-agent knows nothing you do not tell it. Fill in every line:
 
-1. **Plan** (`opus`): split the next part into sub-phases, each small enough for one agent, written into the project's plan docs.
-2. **Build**: one sub-agent per sub-phase. `sonnet` for UI or cross-component work, `haiku` for small contained work. They commit locally and never push. Run in parallel only in separate git worktrees, at most 3-4 builders (memory).
-3. **Review**: a different sub-agent (`sonnet`) checks the diff against the spec and project rules and runs the project's build, tests, lint and format checks at low priority.
-4. **Fix**: pass the findings to a builder, then review again until clean.
-5. **Land**: a sub-agent pushes to the run's branch, waits for CI, opens or updates the PR and updates `STATUS.md`.
+```
+Task: <one thing>
+Folder: <full path>
+Files: <files or area, if known>
+Done when: <the check>
+Rules: <project rules and decisions that apply>
+Findings so far: <copy the lines from earlier reports that matter>
+May: <read only | edit | commit | push>
+Search before reading. Read only the part you need. Do not re-read.
+Keep command output short, but keep errors and exit codes.
+If you are unsure or blocked, stop and say so. Do not guess.
+Report in this form:
+  Result: done | not done
+  Changed: <files and commits, or none>
+  Checks: <command and result, or not run>
+  Found: <facts the next agent needs>
+  Open: <problems and questions, or none>
+```
 
-## Landing rules
+Copy `Found` and `Open` into the next sub-agent's prompt. Do not assume it has seen them.
 
-- One branch and one PR per run. No stacked PRs. Push in batches to save CI time.
-- Never push `main`, never merge without the user's approval, never retry a flaky test into passing.
+## Landing
 
-## Decisions and limits
+- Follow what the user said, then what the project rules say: which branch, whether to push, whether to open pull requests, how many.
+- If neither says, commit locally and ask the user before pushing.
+- If the user or project says not to commit, do not commit.
+- If CI runs on what was pushed, wait for the result before calling it done.
+- Update the project's status or plan file, if it has one.
 
-- Make decisions yourself and keep going. Record them in the project docs (an ADR where the project asks for one). Don't reopen settled ones.
-- Never release, spend money, create accounts, change repo visibility or replace a core technology of the project.
-- Anything only the user can do goes in the user's todo list (the project's own, if it has one), after checking for duplicates. Decisions are not todos. Then carry on with whatever isn't blocked.
+## Never
 
-## Reporting
+- Never merge or release without the user's approval.
+- Never force-push, delete work or do anything else that cannot be undone without the user's approval.
+- Never spend money, create accounts or change who can see a repository.
+- Never rerun a flaky test until it passes. Report it.
 
-Keep going while anything is unblocked. Never predict or invent a running agent's result. Tell the user briefly and plainly what changed, what failed and what needs them.
+## Decisions and the user
+
+- Make ordinary decisions yourself and write them where the project keeps decisions. Do not reopen settled ones.
+- Ask the user only for what only they can decide or do. Put manual steps in the project's todo list, if it has one, without duplicates. Keep working on what is not blocked.
+- Never guess or invent the result of a running sub-agent. Wait for its report.
+- Tell the user briefly what changed, what failed and what you need from them.
