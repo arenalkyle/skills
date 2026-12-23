@@ -5,6 +5,8 @@ const path = require("path");
 
 const CLAUDE_DIR = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), ".claude");
 const STATE_DIR = path.join(CLAUDE_DIR, "state", "statusline");
+// Most transcript bytes read per refresh; a long session catches up over a few refreshes.
+const SCAN_BUDGET = 32 * 1024 * 1024;
 // Claude Code compacts this far below the window (400k -> 367k, 1M -> 967k).
 const RESERVE = 33_000;
 // "auto" window on native 1M models.
@@ -15,7 +17,7 @@ const paint = (code, text) =>
   process.env.NO_COLOR ? text : `\x1b[38;5;${code}m${text}\x1b[0m`;
 const MODEL_COLORS = { fable: 213, opus: 141, sonnet: 117, haiku: 157 };
 const EFFORT_COLORS = { low: 75, medium: 79, high: 220, xhigh: 208, max: 196 };
-const COLORS = { other: 252, dir: 255, turn: 180, session: 110, today: 146, separator: 240 };
+const COLORS = { other: 252, dir: 255, turn: 180, session: 110, today: 146, input: 109, output: 174, separator: 240 };
 const [GOOD, WARN, BAD] = [114, 221, 203];
 
 const readJson = (file) => {
@@ -100,6 +102,96 @@ function turnCost(sessionId, promptId, cost) {
   return promptId && base !== undefined ? cost - base : null;
 }
 
+/** The session's transcript and those of its sub-agents. */
+function transcripts(main) {
+  const files = [main];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const file = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(file);
+      else if (entry.name.endsWith(".jsonl")) files.push(file);
+    }
+  };
+  const subagents = path.join(main.replace(/\.jsonl$/, ""), "subagents");
+  if (fs.existsSync(subagents)) walk(subagents);
+  return files;
+}
+
+/** Adds the usage of one transcript line. One response spans several lines in a row. */
+function count(total, line) {
+  if (!line.includes('"usage"')) return;
+  let entry;
+  try {
+    entry = JSON.parse(line);
+  } catch {
+    return;
+  }
+  const { id, usage } = entry.message ?? {};
+  if (entry.type !== "assistant" || !id || !usage) return;
+  const input =
+    (usage.input_tokens ?? 0) +
+    (usage.cache_creation_input_tokens ?? 0) +
+    (usage.cache_read_input_tokens ?? 0);
+  const output = usage.output_tokens ?? 0;
+  const repeat = id === total.id;
+  total.in += input - (repeat ? total.lastIn : 0);
+  total.out += output - (repeat ? total.lastOut : 0);
+  Object.assign(total, { id, lastIn: input, lastOut: output });
+}
+
+/**
+ * Tokens of the whole session, sub-agents included, read from the transcripts from where the
+ * last refresh stopped. Null until everything has been read once.
+ */
+function sessionTokens(sessionId, transcript) {
+  const dir = path.join(STATE_DIR, "tokens");
+  const stateFile = path.join(dir, `${sessionId.replace(/[^\w-]/g, "")}.json`);
+  const state = readJson(stateFile);
+  let budget = SCAN_BUDGET;
+  let complete = true;
+  let input = 0;
+  let output = 0;
+
+  for (const file of transcripts(transcript)) {
+    const { size } = fs.statSync(file);
+    let total = state[file];
+    if (!total || size < total.offset) total = { offset: 0, in: 0, out: 0 };
+    state[file] = total;
+
+    const left = size - total.offset;
+    if (left > 0 && budget <= 0) complete = false;
+    else if (left > 0) {
+      const fd = fs.openSync(file, "r");
+      try {
+        const read = (length) => {
+          const buffer = Buffer.alloc(length);
+          return buffer.subarray(0, fs.readSync(fd, buffer, 0, length, total.offset));
+        };
+        let chunk = read(Math.min(left, budget));
+        // A single line longer than what is left of the budget: take the rest of the file.
+        if (chunk.lastIndexOf(10) < 0 && chunk.length < left) chunk = read(left);
+        // A line still being written stays for the next refresh.
+        const end = chunk.lastIndexOf(10) + 1;
+        for (const line of chunk.toString("utf8", 0, end).split("\n")) count(total, line);
+        total.offset += end;
+        budget -= chunk.length;
+        if (chunk.length < left) complete = false;
+      } finally {
+        fs.closeSync(fd);
+      }
+    }
+    input += total.in;
+    output += total.out;
+  }
+
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(stateFile, JSON.stringify(state));
+  return complete && input + output > 0 ? { input, output } : null;
+}
+
+const short = (n) =>
+  n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : `${n}`;
+
 function render(data) {
   const modelId = data.model?.id ?? "";
   const model = data.model?.display_name ?? (modelId || "claude");
@@ -128,10 +220,27 @@ function render(data) {
   // Efficiency: share of this session's input tokens read from the prompt cache.
   const hit = data.prompt_cache?.hit_ratio;
   if (typeof hit === "number") {
-    const pct = Math.round(hit * 100);
+    const pct = hit * 100;
     // Teal rather than the context green, so the two neighbours stay apart.
     const color = pct >= 80 ? 43 : pct >= 50 ? WARN : BAD;
-    parts.push(paint(color, `eff ${pct}% cached`));
+    parts.push(paint(color, `eff ${pct.toFixed(2)}% cached`));
+  }
+
+  try {
+    const used =
+      data.session_id && data.transcript_path
+        ? sessionTokens(data.session_id, data.transcript_path)
+        : null;
+    if (used) {
+      parts.push(
+        [
+          paint(COLORS.input, `in ${short(used.input)}`),
+          paint(COLORS.output, `out ${short(used.output)}`),
+        ].join(paint(COLORS.separator, " · ")),
+      );
+    }
+  } catch {
+    // Missing or unreadable transcripts hide the segment.
   }
 
   const cost = data.cost?.total_cost_usd;
