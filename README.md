@@ -27,4 +27,8 @@ git clone git@github.com:arenalkyle/skills.git
 for s in grill-the-plan planning implement chief-alone chief-together dictator; do ln -s "$PWD/skills/$s" ~/.claude/skills/$s; done
 ```
 
+## Status line
+
+[statusline](statusline/README.md) shows effort, context, cache efficiency and turn, session and daily cost. It is a script, not a skill.
+
 Current state: [STATUS.md](STATUS.md).
