@@ -1,6 +1,6 @@
 ---
 name: planning
-description: Turn a settled spec into a plan folder of self-contained sub-plans, each one a sub-agent can build test-first, ready for /implement.
+description: Turn a settled spec into a plan folder of self-contained sub-plans, each one a sub-agent can build test-first, built by /dictator (lean, the default) or /implement (strict).
 disable-model-invocation: true
 ---
 
@@ -12,9 +12,29 @@ Reference: [layout, templates, gate and branches](reference/layout.md) and [role
 
 **Context budget.** Your context is the plan's bottleneck. Decide in files, not in thinking: a design reasoned out in thinking and then typed into PLAN.md is paid for twice, and a past run spent a third of its context that way. Writers write the sub-plans; Explore agents answer sweep questions; scripts write boilerplate. `scripts/context-report <session.jsonl>` shows where a run's context went. Plan on the top tier (roles.md): the session model, Opus or Sonnet as the project notes say.
 
+**Output.** Write only the closing handoff, questions for the owner and one line for a blocker. No progress notes or recaps.
+
+## Who plans
+
+If this conversation already ran `grill-the-plan` or other long work, don't plan in it. Send one planner sub-agent on the top tier (`model: "opus"` unless the project notes say otherwise) and keep it for the whole plan. Its brief, paths only: this skill's folder, `${CLAUDE_SKILL_DIR}`; read and follow the `SKILL.md` there as the planner, skipping "Who plans", and take that folder wherever the file refers to its own skill folder; the plan folder; the arguments; "You can't ask the owner: return your questions and stop. If you can't start agents, write the sub-plans and do the checks yourself. Report at most 10 lines, plus the sub-plan table." You only pass its questions and handoff to the owner, and send the answers back with SendMessage.
+
+In a fresh conversation, plan here.
+
+## Modes
+
+- **Lean** (default): `/dictator <plan folder>` builds it, one builder and one reviewer per sub-plan. No gate scripts, locked tests, holdouts or private area.
+- **Strict** (the argument says `strict`, for work where a test fitted to the code would be costly): `/implement` builds it. Every step below applies as written.
+
+In lean mode:
+- **Step 2:** copy `${CLAUDE_SKILL_DIR}/reference/standard-sections-lean.md` to `STANDARD.md`. Copy no scripts and open no private area.
+- **Step 5:** scaffold with `scripts/new-subplan --lean`. Set `model: haiku` where the files, signatures and test values leave nothing to decide; `sonnet` otherwise, and always for security, concurrency or data loss. Put the build, test and lint commands under `## Gates` in `PLAN.md`.
+- **Steps 7 and 8:** skip. A failure mode the visible tests miss goes into that sub-plan's Tests.
+- **Step 10:** claim only facts that no one has confirmed. Skip the sweep when there are none.
+- **Step 11:** read "the builder" for the test author and `/implement`.
+
 ## Steps
 
-1. **Find the spec.** A `SPEC.md` from `/grill-the-plan`, a design doc, or a ticket with acceptance criteria. Done when every requirement has a `verify` kind and decided failure behavior. A `test` requirement names an input and an expected result; the other kinds are `owner check` and `review`. `SPEC.md` also has a `## Reality check` (tools on the default branch, measured baselines, overlapping work); plan-lint warns when it's missing. List each requirement that falls short, and a missing reality check, and ask the owner to run `/grill-the-plan` on them. Finding them mid-plan costs the planning context.
+1. **Find the spec.** A `SPEC.md` from `/grill-the-plan`, a design doc, or a ticket with acceptance criteria. Done when every requirement has a `verify` kind and decided failure behavior. A `test` requirement names an input and an expected result; the other kinds are `owner check` and `review`. `SPEC.md` also has a `## Reality check` (tools on the default branch, measured baselines, overlapping work); plan-lint warns when it's missing. List each requirement that falls short, and a missing reality check, and ask the owner to run `/grill-the-plan` on them (if it isn't installed, ask the questions yourself). Finding them mid-plan costs the planning context.
 
 2. **Open the plan folder** from the layout, and the private area. Copy `${CLAUDE_SKILL_DIR}/scripts/testlock.ts` and `gate.ts` into its `scripts/`, and `${CLAUDE_SKILL_DIR}/reference/standard-sections.md` to `STANDARD.md`, so the plan carries its own tools. Write `STATUS.md` at stage `planning`. Link or copy the spec into `SPEC.md`.
 
@@ -55,6 +75,7 @@ Reference: [layout, templates, gate and branches](reference/layout.md) and [role
    - **Coverage:** every requirement has a TEST-PLAN row and a sub-plan.
    - **Steps:** each step lets the implementer write exactly one reasonable thing. A step that decides nothing is a gap. A function body that the signature and tests already fix is a transcript: cut it.
    - **Consistency:** names and types match across every Interfaces block.
+   - **Producers:** everything a sub-plan consumes (a type, field, setting or command) exists in the code or is produced by a sub-plan it depends on.
    - **Stands alone:** each sub-plan cites paths, never "see above", and its gate is a command.
    - **Proportion:** if code blocks make up most of the plan, replace bodies with signatures and assertions.
 
@@ -72,4 +93,4 @@ Reference: [layout, templates, gate and branches](reference/layout.md) and [role
     - the execution choice with its reason;
     - the open decisions.
 
-    After the owner approves, set the stage to `approved`. `/implement` starts from there.
+    After the owner approves, set the stage to `approved`. `/dictator <plan folder>` (lean) or `/implement` (strict) starts from there. Name that command with the real folder path. If that skill isn't installed, say so and name what is.

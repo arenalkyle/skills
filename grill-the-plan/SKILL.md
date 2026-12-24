@@ -10,6 +10,10 @@ Map the idea or plan as a **decision tree**: each decision unlocks the decisions
 
 Reference: [layout](../planning/reference/layout.md), [roles](../planning/reference/roles.md), [project notes](../planning/reference/project-notes.md), [evidence and claims](../planning/reference/evidence.md). Run in the main session, because the owner answers every round. Grill on the top tier (roles.md): the session model, Opus or Sonnet as the project notes say.
 
+**Output.** Write only the rounds, the closing screen, direct answers and one line for a blocker. No progress notes or recaps.
+
+**Reading.** Don't sweep the repo yourself. Send a cheap read-only agent (`finder` if it exists, else Haiku) with one question; it saves what it finds to `findings/NN-<slug>.md` in the evidence format and reports at most 10 lines. Read yourself only the few lines a question turns on. Never read a file twice.
+
 ## Modes
 
 - **New:** the argument is an idea or a ticket. You create the plan folder.
@@ -26,7 +30,7 @@ Reference: [layout](../planning/reference/layout.md), [roles](../planning/refere
 
 2. **Ground.**
    - Read what already decides things: ADRs, standards, decision logs, the code, existing docs. Record the facts in `findings/`, including the project's test style.
-   - Write every fact the idea or plan rests on into `findings/CLAIMS.md` as a claim. Mark what you checked yourself as `confirmed` with evidence, and the rest as `unverified`.
+   - Write every fact a decision or requirement rests on into `findings/CLAIMS.md` as a claim. Mark what you checked yourself as `confirmed` with evidence, and the rest as `unverified`.
    - In Existing mode, also list the plan's gaps, contradictions and unstated assumptions in `findings/01-audit.md`, each with evidence.
    - Never ask the owner something a file can answer.
    - If the idea or plan conflicts with an ADR, a standard or existing code, that conflict is round 1's first question. Until the owner amends the ADR or standard, the ADR or standard wins.
@@ -71,8 +75,9 @@ Reference: [layout](../planning/reference/layout.md), [roles](../planning/refere
    - `### Baselines`: what each check the spec turns on reports today, measured by running it (lint error counts, failing tests, repos without CI). A check that would be red on day one needs a decision.
    - `### Overlaps`: `${CLAUDE_SKILL_DIR}/../planning/scripts/overlaps <plans-root> <repo dirs> -- <keywords>` lists unfinished plans and open PRs. Add tickets in progress that touch the same files. Name what each overlap owns.
    - Every "every X" or "all X" requirement lists its X, or the command that lists them.
+   - `### Producers`: for each piece of data, setting, field or command a requirement reads, what writes or provides it: an existing path, or the requirement that adds it. One with no producer is a gap.
 
-   Write `none (checked: <how>)` for an empty subsection. Each gap (a missing tool, a red baseline, an overlap that owns part of the work, an unlisted X) becomes a decision: go back to step 4 for it. Done when every subsection is filled and no gap is open.
+   Write `none (checked: <how>)` for an empty subsection. Each gap (a missing tool, a red baseline, an overlap that owns part of the work, an unlisted X, a missing producer) becomes a decision: go back to step 4 for it. Done when every subsection is filled and no gap is open.
 
 7. **Verify.** Run the verification sweep in evidence.md over every `unverified` claim, then `plan-lint` on the plan folder. A `refuted` or `unclear` claim reopens the decisions that need it: go back to step 4 for those decisions only. Done when no claim is `unverified`, `plan-lint` passes, and every reopened decision has been re-decided.
 
@@ -84,7 +89,7 @@ Reference: [layout](../planning/reference/layout.md), [roles](../planning/refere
      - open questions with their defaults;
      - out of scope;
      - claims: how many confirmed, plus any judgment calls;
-     - the next step, `/planning <plan folder>`.
+     - last, on its own line, the command to copy with the plan folder's real path filled in (quoted if it has spaces): `/planning <that path>`. Everything is on disk, so it works here or in a fresh session. If no `planning` skill is installed, give the folder and say so instead.
    - Stop. Planning starts when the owner runs it.
 
 ## Delegated grilling
