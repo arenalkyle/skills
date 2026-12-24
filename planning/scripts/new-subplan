@@ -3,8 +3,10 @@
 #   new-subplan <plan> SP-NN <slug> <kind> <repo> <model> [depends,comma,separated] [--batch]
 # The writer then fills Goal, Read first, Files, Interfaces, Tests, Steps and Out of scope.
 set -euo pipefail
-batch=0; args=()
-for a in "$@"; do [[ $a == --batch ]] && batch=1 || args+=("$a"); done
+batch=0; lean=0; args=()
+for a in "$@"; do
+  case $a in --batch) batch=1 ;; --lean) lean=1 ;; *) args+=("$a") ;; esac
+done
 set -- "${args[@]}"
 (( $# >= 6 )) || { sed -n 3,4p "$0" >&2; exit 2; }
 plan=$1 id=$2 slug=$3 kind=$4 repo=$5 model=$6 deps=${7:-}
@@ -36,7 +38,7 @@ status: todo
 ## Tests
 
 ## Steps
-- [ ] Last: \`gate.ts $id green\` prints its PASS line.
+- [ ] Last: $( (( lean )) && echo "the sub-plan's tests and the PLAN.md gates that cover them pass." || echo "\`gate.ts $id green\` prints its PASS line." )
 
 EOF
   if (( batch )); then cat <<'EOF'

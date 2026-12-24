@@ -5,7 +5,7 @@ Personal Claude Code skills, used in every project.
 | Skill | What it does |
 |---|---|
 | `/grill-the-plan` | Grills a new idea or an existing plan in rounds until every requirement is testable, then verifies every fact it rests on with quoted evidence (Haiku verifiers). Stops before planning. |
-| `/planning` | Turns a settled spec into a plan folder of self-contained sub-plans, sized for one sub-agent each. |
+| `/planning` | Turns a settled spec into a plan folder of self-contained sub-plans, built by `/dictator` (lean, default) or `/implement` (`strict`). |
 | `/implement` | Builds an approved plan, one sub-plan at a time: red tests, test review, locked tests, green code, gate, review. |
 | `/chief-alone`, `/chief-together` | Chief-of-staff modes for running several tickets through sub-agents. |
 | `/dictator` | The main session only directs: sub-agents investigate, build, review and land the work. Works with any models. |

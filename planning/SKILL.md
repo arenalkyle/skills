@@ -1,6 +1,6 @@
 ---
 name: planning
-description: Turn a settled spec into a plan folder of self-contained sub-plans, each one a sub-agent can build test-first, ready for /implement.
+description: Turn a settled spec into a plan folder of self-contained sub-plans, each one a sub-agent can build test-first, built by /dictator (lean, the default) or /implement (strict).
 disable-model-invocation: true
 ---
 
@@ -11,6 +11,20 @@ Write the plan for an engineer who has never seen this codebase or this conversa
 Reference: [layout, templates, gate and branches](reference/layout.md) and [roles and test integrity](reference/roles.md), read at the start. [Project notes](reference/project-notes.md) only when the project has no notes of its own; [evidence and claims](reference/evidence.md) at step 10. The project notes and repo rules override the first two.
 
 **Context budget.** Your context is the plan's bottleneck. Decide in files, not in thinking: a design reasoned out in thinking and then typed into PLAN.md is paid for twice, and a past run spent a third of its context that way. Writers write the sub-plans; Explore agents answer sweep questions; scripts write boilerplate. `scripts/context-report <session.jsonl>` shows where a run's context went. Plan on the top tier (roles.md): the session model, Opus or Sonnet as the project notes say.
+
+**Output.** Write only the closing handoff, questions for the owner and one line for a blocker. No progress notes or recaps.
+
+## Modes
+
+- **Lean** (default): `/dictator <plan folder>` builds it, one builder and one reviewer per sub-plan. No gate scripts, locked tests, holdouts or private area.
+- **Strict** (the argument says `strict`, for work where a test fitted to the code would be costly): `/implement` builds it. Every step below applies as written.
+
+In lean mode:
+- **Step 2:** copy `${CLAUDE_SKILL_DIR}/reference/standard-sections-lean.md` to `STANDARD.md`. Copy no scripts and open no private area.
+- **Step 5:** scaffold with `scripts/new-subplan --lean`. Set `model: haiku` where the files, signatures and test values leave nothing to decide; `sonnet` otherwise, and always for security, concurrency or data loss. Put the build, test and lint commands under `## Gates` in `PLAN.md`.
+- **Steps 7 and 8:** skip. A failure mode the visible tests miss goes into that sub-plan's Tests.
+- **Step 10:** claim only facts that no one has confirmed. Skip the sweep when there are none.
+- **Step 11:** read "the builder" for the test author and `/implement`.
 
 ## Steps
 
@@ -55,6 +69,7 @@ Reference: [layout, templates, gate and branches](reference/layout.md) and [role
    - **Coverage:** every requirement has a TEST-PLAN row and a sub-plan.
    - **Steps:** each step lets the implementer write exactly one reasonable thing. A step that decides nothing is a gap. A function body that the signature and tests already fix is a transcript: cut it.
    - **Consistency:** names and types match across every Interfaces block.
+   - **Producers:** everything a sub-plan consumes (a type, field, setting or command) exists in the code or is produced by a sub-plan it depends on.
    - **Stands alone:** each sub-plan cites paths, never "see above", and its gate is a command.
    - **Proportion:** if code blocks make up most of the plan, replace bodies with signatures and assertions.
 
@@ -72,4 +87,4 @@ Reference: [layout, templates, gate and branches](reference/layout.md) and [role
     - the execution choice with its reason;
     - the open decisions.
 
-    After the owner approves, set the stage to `approved`. `/implement` starts from there.
+    After the owner approves, set the stage to `approved`. `/dictator <plan folder>` (lean) or `/implement` (strict) starts from there.
