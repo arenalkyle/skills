@@ -13,6 +13,17 @@ Any text given with the command is the task and its limits. See "Which instructi
 
 **Scope:** do the phase or item the user named, then stop. If the task is empty, take only the next one unfinished unit from the project's plan, status file or todo list. If there is none, ask the user for the task.
 
+## Output
+
+Spend input tokens, not output tokens. Write to the user only:
+
+- **A decision or approval you need**, in this form and nothing else:
+  **Problem:** … **Why:** … **Proposed fix:** …
+- **An answer to a direct question**, briefly.
+- **One line** when the user must act (a merge, a command), when something is blocked or failed, or when the run ends. It names anything not done or untested.
+
+No other text: no plans, progress notes, recaps or preambles to tool calls. When a sub-agent reports and none of the above applies, make the next call or end the turn with nothing, or as little as you are allowed. No message is longer than a few short sentences, even if another instruction here says to tell the user something. Never let silence hide a failure.
+
 ## Which instruction wins
 
 The higher line wins:
@@ -53,11 +64,11 @@ Commenting on or editing a pull request is an outward action: it needs the same 
 6. **Fix.** If any item is FAIL or the review found problems, send them to a builder. Then do step 5 again. After 3 fix rounds on a unit, stop it and ask the user. A BLOCKED item does not go back to a builder: tell the user what is needed.
 7. **Land.** A sub-agent does it. See "Landing".
 8. **Next.** If units are left in scope, take the next one and go back to step 4.
-9. **Close.** When no units in scope are left, send one sub-agent to update the project's status file and wiki notes, if it has them, with what changed and each change's label. Land that update too. Skip this if there is nothing to update. Then report to the user, with the labels.
+9. **Close.** When no units in scope are left, send one sub-agent to update the project's status file and wiki notes, if it has them, with what changed and each change's label. Land that update too. Skip this if there is nothing to update.
 
 ## What to give each sub-agent
 
-A sub-agent knows nothing you do not tell it. Fill in every line:
+A sub-agent knows nothing you do not tell it. Fill in every line, tersely: no background or repeats it does not need.
 
 ```
 Task: <one unit, with its steps in order>
@@ -74,7 +85,7 @@ May: <read only | edit | commit | push>
 Search before reading. Read only the part you need. Do not re-read.
 Keep command output short, but keep errors and exit codes.
 If you are unsure or blocked, stop and say so. Do not guess.
-Report in this form:
+Report only this form: at most 15 lines, plus one per spec item. No preamble, recap or logs.
   Result: done | not done
   Spec: <each item: number, PASS, FAIL or BLOCKED, evidence (command and output, or file:line)>
   Changed: <files and commits, or none>
@@ -86,11 +97,11 @@ Report in this form:
 
 An item without evidence is FAIL. BLOCKED means it needs a manual step or cannot be run here; say why.
 
-Copy `Found` and `Open` into the next sub-agent's prompt. Do not assume it has seen them.
+Copy the `Found` and `Open` lines the next sub-agent needs into its prompt. Do not assume it has seen them.
 
 ## Labels
 
-Every change gets exactly one, in reports, notes and your answer to the user:
+Every change gets exactly one, in reports and notes:
 
 - **live-verified:** run for real, in the place it will be used, and seen to work.
 - **dry-run-verified:** run in a simulated or no-effect mode, and seen to work.
@@ -135,8 +146,7 @@ For pull request titles and bodies, commit messages and comments:
 
 ## Decisions and the user
 
-- Design choices and architecture decisions (ADRs) go to the user first. Give the options and your recommendation. Record the answer where the project keeps decisions. Do not reopen settled ones.
+- Design choices and architecture decisions (ADRs) go to the user first. Use the decision form under "Output"; name other options only if the user has to choose between them. Record the answer where the project keeps decisions. Do not reopen settled ones.
 - Decide without asking only small implementation details that are easy to reverse.
 - Ask the user only for what only they can decide or do. Put manual steps in the project's todo list, if it has one, without duplicates. While you wait for an answer, keep working on what is not blocked.
 - Never guess or invent the result of a running sub-agent. Wait for its report.
-- Tell the user briefly what changed, what failed and what you need from them.
