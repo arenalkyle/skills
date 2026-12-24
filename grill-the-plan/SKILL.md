@@ -89,7 +89,7 @@ Reference: [layout](../planning/reference/layout.md), [roles](../planning/refere
      - open questions with their defaults;
      - out of scope;
      - claims: how many confirmed, plus any judgment calls;
-     - the next step, `/planning <plan folder>`. Everything is on disk, so the owner can run it in a fresh session.
+     - last, on its own line, the command to copy with the plan folder's real path filled in (quoted if it has spaces): `/planning <that path>`. Everything is on disk, so it works here or in a fresh session. If no `planning` skill is installed, give the folder and say so instead.
    - Stop. Planning starts when the owner runs it.
 
 ## Delegated grilling

@@ -14,6 +14,12 @@ Reference: [layout, templates, gate and branches](reference/layout.md) and [role
 
 **Output.** Write only the closing handoff, questions for the owner and one line for a blocker. No progress notes or recaps.
 
+## Who plans
+
+If this conversation already ran `grill-the-plan` or other long work, don't plan in it. Send one planner sub-agent on the top tier (`model: "opus"` unless the project notes say otherwise) and keep it for the whole plan. Its brief, paths only: this skill's folder, `${CLAUDE_SKILL_DIR}`; read and follow the `SKILL.md` there as the planner, skipping "Who plans", and take that folder wherever the file refers to its own skill folder; the plan folder; the arguments; "You can't ask the owner: return your questions and stop. If you can't start agents, write the sub-plans and do the checks yourself. Report at most 10 lines, plus the sub-plan table." You only pass its questions and handoff to the owner, and send the answers back with SendMessage.
+
+In a fresh conversation, plan here.
+
 ## Modes
 
 - **Lean** (default): `/dictator <plan folder>` builds it, one builder and one reviewer per sub-plan. No gate scripts, locked tests, holdouts or private area.
@@ -28,7 +34,7 @@ In lean mode:
 
 ## Steps
 
-1. **Find the spec.** A `SPEC.md` from `/grill-the-plan`, a design doc, or a ticket with acceptance criteria. Done when every requirement has a `verify` kind and decided failure behavior. A `test` requirement names an input and an expected result; the other kinds are `owner check` and `review`. `SPEC.md` also has a `## Reality check` (tools on the default branch, measured baselines, overlapping work); plan-lint warns when it's missing. List each requirement that falls short, and a missing reality check, and ask the owner to run `/grill-the-plan` on them. Finding them mid-plan costs the planning context.
+1. **Find the spec.** A `SPEC.md` from `/grill-the-plan`, a design doc, or a ticket with acceptance criteria. Done when every requirement has a `verify` kind and decided failure behavior. A `test` requirement names an input and an expected result; the other kinds are `owner check` and `review`. `SPEC.md` also has a `## Reality check` (tools on the default branch, measured baselines, overlapping work); plan-lint warns when it's missing. List each requirement that falls short, and a missing reality check, and ask the owner to run `/grill-the-plan` on them (if it isn't installed, ask the questions yourself). Finding them mid-plan costs the planning context.
 
 2. **Open the plan folder** from the layout, and the private area. Copy `${CLAUDE_SKILL_DIR}/scripts/testlock.ts` and `gate.ts` into its `scripts/`, and `${CLAUDE_SKILL_DIR}/reference/standard-sections.md` to `STANDARD.md`, so the plan carries its own tools. Write `STATUS.md` at stage `planning`. Link or copy the spec into `SPEC.md`.
 
@@ -87,4 +93,4 @@ In lean mode:
     - the execution choice with its reason;
     - the open decisions.
 
-    After the owner approves, set the stage to `approved`. `/dictator <plan folder>` (lean) or `/implement` (strict) starts from there.
+    After the owner approves, set the stage to `approved`. `/dictator <plan folder>` (lean) or `/implement` (strict) starts from there. Name that command with the real folder path. If that skill isn't installed, say so and name what is.
