@@ -361,7 +361,7 @@ def lint_plan(plan, root):
     dec_dir = os.path.join(plan, 'decisions')
     dnames = os.listdir(dec_dir) if os.path.isdir(dec_dir) else []
     for f in sorted(files):
-        rel = os.path.relpath(f, plan); lines = read(f)
+        rel = os.path.relpath(f, plan).replace(os.sep, '/'); lines = read(f)
         lines = check_evidence(f, root, lines); secrets(f, lines)
         base = os.path.basename(f)
         if rel == 'findings/CLAIMS.md':

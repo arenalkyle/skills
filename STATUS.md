@@ -7,4 +7,4 @@ updated: 2026-12-24
 - **Done 2026-12-23:** `dictator` skill; `statusline/` script (effort, cache efficiency, turn cost).
 - **In progress:** `dictator` cost changes and lean planning for it (PR #1, awaiting merge); LOCK-154 pilot: grilled (delegated) and planned (6 sub-plans); bringing the plan to plan-lint, then `/implement`.
 - **Done 2026-12-04:** planning context cuts: delegated sub-plan writers, `Standard.` sections (STANDARD.md), batch sub-plans, holdout specs, reusable `gate.ts` + `gate-conf.ts`, `new-subplan`, `overlaps`, `context-report`; grill-the-plan reality check (plan-lint R700/R701); script tests in `planning/scripts/tests/run.sh`.
-- **Next:** `gate.ts` needs a newer Node than 22.14, and 4 plan-lint script tests fail on Windows (both already on main); fix what the pilot finds; make `chief-alone` and `chief-together` project-neutral.
+- **Next:** `gate.ts` needs a newer Node than 22.14 (script tests need NODE_OPTIONS=--experimental-strip-types until then); fix what the pilot finds; make `chief-alone` and `chief-together` project-neutral.

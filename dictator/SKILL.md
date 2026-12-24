@@ -72,6 +72,7 @@ Commenting on or editing a pull request is an outward action: it needs the same 
 
 The run goes on without the user. Never ask them to clear, restart or continue it.
 
+- At the start, and whenever the user adds an instruction, a sub-agent saves the task and the user's instructions, in their own words, to the project's status or handoff file.
 - Automatic compaction keeps the session going. Keep what it could lose on disk: after each unit, the Land sub-agent updates the project's status or handoff file with what is done, running, next, waiting on the user, and the approvals and limits of this run.
 - After a compaction, send a sub-agent to read that file, then carry on. Never redo landed work.
 - A question or a blocked unit does not stop the run while other units can go on.
