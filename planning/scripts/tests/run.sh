@@ -287,6 +287,7 @@ kept "'static bound then a quoted space" "struct S<T: 'static> // or ' '" "struc
 kept "lifetime bound then a quoted block comment" "fn j<T: Tr + 'a, /* sep ',' */ U>(a: T)" "fn j<T: Tr + 'a,  U>(a: T)"
 kept "untagged // after a type is a comment" "def made(x: Int): String // Int, not Long" "def made(x: Int): String"
 kept "untagged // after a paren is a comment" "def made(x) // TODO, later" "def made(x)"
+kept "untagged comment starting with a number" "const MAX: u32 = 10 // 3 retries" "const MAX: u32 = 10"
 quoted "prefixed single-quoted string is a literal" '' "def f(sep=rb'a(')"
 for tag in rust ''; do
   quoted "lifetimes are not strings ($tag)" "$tag" "fn f<'a, 'b>(x: &'a str, y: &'b str, z: Foo<'a, '_>) -> Box<dyn T + 'static>"

@@ -459,8 +459,8 @@ def plan_signatures(lines):
             if '*/' not in l: continue
             l, comment = l.split('*/', 1)[1], False
         # \0 marks a /* left open (group 2); "#[" and "#!" are Rust attributes, not comments
-        # in Python "//" divides; untagged, it does so only between digits
-        if not tag: l = re.sub(r'(\d\s*)//(?=\s*\d)', '\\1\x01', l)
+        # in Python "//" divides; untagged, only between numbers that a "," or ")" follows
+        if not tag: l = re.sub(r'(\d\s*)//(?=\s*\d+\s*[,)])', '\\1\x01', l)
         slashes = '' if tag in PYTHON_TAGS else r'|/\*.*?\*/|(?P<open>/\*.*)|//.*'
         literal = literals(tag)
         code = re.sub(rf'({literal}){slashes}|(?<!\S)#(?![\[!]).*',
