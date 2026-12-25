@@ -164,13 +164,21 @@ printf '| Requirement | Verify | Test | Red | Sub-plan |\n|---|---|---|---|---|\
 expect "TEST-PLAN without any R- id only warns" 0 'C601.*R-1' lint
 printf '| R-1 | review | - | - | - |\n' >>"$H/tests/TEST-PLAN.md"
 expect "requirement row without a sub-plan fails" 1 'C601.*R-1' lint
+printf -- '- **R-A1** adds. `verify: test`\n' >"$H/SPEC.md"
+printf '| Requirement | Verify | Test | Red | Sub-plan |\n|---|---|---|---|---|\n' >"$H/tests/TEST-PLAN.md"
+expect "header-only TEST-PLAN fails an R- id requirement" 1 'C601.*R-A1' lint
 rm "$H/SPEC.md" "$H/tests/TEST-PLAN.md"
 
 # --- Interfaces ---
 # clean: no errors (warnings allowed)
 passes() { expect "$1" 0 "${2:-0 error}" lint; }
 without() { # name, code that must not be reported
-  local out; out=$(lint); if grep -q "$2" <<<"$out"; then bad "$1: ${out:0:300}"; else ok "$1"; fi; }
+  local out code; out=$(lint 2>&1); code=$?
+  # a crash also exits 1, so ask for the summary line a finished run prints
+  if (( code > 1 )) || ! grep -qE '^plan-lint: [0-9]+ error' <<<"$out"; then bad "$1 (crashed, exit $code): ${out: -300}"
+  elif grep -q "$2" <<<"$out"; then bad "$1: ${out:0:300}"; else ok "$1"; fi; }
+crashed=$(lint() { echo Traceback; return 1; }; without probe C000)
+expect "without fails when lint crashes" 0 'FAIL probe .crashed' echo "$crashed"
 sp SP-01 '' '- Produces: the maker helper' src/one.rs
 sp SP-02 SP-01 '- Consumes: `made` from SP-01' src/two.rs
 passes "consuming from a prose Produces only warns" 'C604.*does not produce'
@@ -188,6 +196,10 @@ printf '## Interfaces\n```rust\nfn made(\n    a: u32,\n);\n```\n| SP-01 |\n| SP-
 sp SP-01 '' '- Produces: `fn made(a: u32)`' src/one.rs
 sp SP-02 SP-01 '- Consumes: `fn made(a: u32)` from SP-01' src/two.rs
 without "wrapped fenced signature in PLAN.md counts" C604
+printf '## Interfaces\n```rust\n// adder (see below\nconst OPEN: char = %s;\nfn made(a: u32);\n```\n| SP-01 |\n| SP-02 |\n' "'('" >"$H/PLAN.md"
+without "paren in a comment or literal holds no lines" C604
+printf '## Interfaces\n```rust\nfn made(a: u32); // adds\n```\n| SP-01 |\n| SP-02 |\n' >"$H/PLAN.md"
+without "trailing comment is not part of a signature" C604
 printf '## Interfaces\n- `made()`\n| SP-01 |\n| SP-02 |\n' >"$H/PLAN.md"
 sp SP-01 '' '- Produces: `made()` returning u32' src/one.rs
 sp SP-02 SP-01 '- Consumes: `made` from SP-01' src/two.rs
@@ -225,7 +237,7 @@ for cell in '' ' - |'; do
   expect "guess with resolution '${cell:- missing}' fails" 1 'C608' lint
 done
 rm "$H/findings/GUESSES.md"
-for answer in '' ' Pending' ' pending.' '\npending'; do
+for answer in '' ' Pending' ' pending.' '\npending' '\n\n---' ' pending\n\n---'; do
   printf "### Q1 · Which?\n**Answer:**$answer\n\n## Round 2\n" >"$H/QA.md"
   expect "answer '$answer' is no answer" 1 'C609' lint
 done

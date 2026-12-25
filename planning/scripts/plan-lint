@@ -428,6 +428,9 @@ def interfaces(faces):
     return out
 
 
+LITERAL = r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])\''
+
+
 def plan_signatures(lines):
     """Backticked signatures, and code lines, under PLAN.md "## Interfaces"; None without that section."""
     found = inside = fence = False; prose, sigs, held = [], set(), ''
@@ -437,8 +440,11 @@ def plan_signatures(lines):
             inside = l.startswith('## Interfaces'); found = found or inside; continue
         if not inside: continue
         if not fence: prose.append(l.strip()); continue
-        held += ' ' + re.sub(r'^\s*[-*]\s+', '', l).strip().strip('`')
-        if held.count('(') <= held.count(')'):  # else the signature goes on to the next line
+        # drop comments, keeping string and char literals (group 1) so a "//" inside one survives
+        code = re.sub(rf'({LITERAL})|/\*.*?\*/|//.*|(?<!\S)#(?:\s.*|$)', lambda m: m.group(1) or '', l)
+        held += ' ' + re.sub(r'^\s*[-*]\s+', '', code).strip().strip('`')
+        parens = re.sub(LITERAL, '', held)  # a paren inside a literal opens nothing
+        if parens.count('(') <= parens.count(')'):  # else the signature goes on to the next line
             sigs.add(bare(re.sub(r',?\s+\)', ')', re.sub(r'\(\s+', '(', held)))); held = ''
     sigs |= {bare(x) for x in re.findall(r'`([^`]+)`', ' '.join(prose))}
     return sigs if found else None
@@ -525,7 +531,9 @@ def check_coverage(plan):
     if not (os.path.isfile(spec) and os.path.isfile(tp)): return
     rows = [l for l in read(tp) if l.startswith('|')]
     # a plan written before requirement ids has none in any row: coverage can only warn there
-    by_id = any(re.search(r'\bR-[A-Z]*\d+\b', r) for r in rows)
+    # a table with no rows under its header is not an old plan, just an unfilled one
+    data = [r for r in rows[1:] if not re.match(r'^[|\s:-]+$', r)]
+    by_id = not data or any(re.search(r'\bR-[A-Z]*\d+\b', r) for r in rows)
     for n, l in enumerate(read(spec), 1):
         m = re.match(r'^\s*[-*]\s+\*\*(R-[A-Z]*\d+)\*\*', l)
         if not m:
@@ -557,7 +565,8 @@ def check_qa(path, lines):
             # the owner's words may start on the line after "**Answer:**"
             marked = l.startswith('**Answer:**')
             said = l[len('**Answer:**'):].strip() if marked else l.strip() if asked else ''
-            if said and not re.fullmatch(r'pending[.!]?', said, re.I):
+            # "---" and the like are horizontal rules, not words
+            if said and not re.fullmatch(r'pending[.!]?|([-*_])(\s*\1){2,}', said, re.I):
                 block[1] = True
             asked = asked or marked
 
