@@ -184,6 +184,14 @@ printf '## Interfaces\n```rust\nfn made();\n```\n| SP-01 |\n| SP-02 |\n' >"$H/PL
 passes "fenced signature in PLAN.md counts"
 printf '## Design\nx\n| SP-01 |\n| SP-02 |\n' >"$H/PLAN.md"
 without "PLAN.md without Interfaces is not searched" C604
+printf '## Interfaces\n```rust\nfn made(\n    a: u32,\n);\n```\n| SP-01 |\n| SP-02 |\n' >"$H/PLAN.md"
+sp SP-01 '' '- Produces: `fn made(a: u32)`' src/one.rs
+sp SP-02 SP-01 '- Consumes: `fn made(a: u32)` from SP-01' src/two.rs
+without "wrapped fenced signature in PLAN.md counts" C604
+printf '## Interfaces\n- `made()`\n| SP-01 |\n| SP-02 |\n' >"$H/PLAN.md"
+sp SP-01 '' '- Produces: `made()` returning u32' src/one.rs
+sp SP-02 SP-01 '- Consumes: `made` from SP-01' src/two.rs
+passes "bare name of a produced signature only warns" 'C604.*does not produce'
 rm "$H/PLAN.md"
 sp SP-01 '' '- Produces:\n  - `fn made()`\n  * `fn two()`' src/one.rs
 passes "nested Produces are read"
@@ -221,6 +229,8 @@ for answer in '' ' Pending' ' pending.' '\npending'; do
   printf "### Q1 · Which?\n**Answer:**$answer\n\n## Round 2\n" >"$H/QA.md"
   expect "answer '$answer' is no answer" 1 'C609' lint
 done
+printf '### Q1 · Which?\n```sh\n# a comment\n```\n**Answer:** a\n' >"$H/QA.md"
+without "a comment in a code fence is no heading" C609
 printf '### Q1 · Which?\n**Answer:** ghp_%s\n' "$(printf 'a%.0s' {1..30})" >"$H/QA.md"
 expect "secret in QA.md fails" 1 'X801' lint
 rm "$H/QA.md"

@@ -430,14 +430,16 @@ def interfaces(faces):
 
 def plan_signatures(lines):
     """Backticked signatures, and code lines, under PLAN.md "## Interfaces"; None without that section."""
-    found = inside = fence = False; prose, sigs = [], set()
+    found = inside = fence = False; prose, sigs, held = [], set(), ''
     for l in lines:
-        if l.lstrip().startswith('```'): fence = not fence; continue
+        if l.lstrip().startswith('```'): fence = not fence; held = ''; continue
         if not fence and l.startswith('## '):
             inside = l.startswith('## Interfaces'); found = found or inside; continue
         if not inside: continue
-        if fence: sigs.add(bare(re.sub(r'^\s*[-*]\s+', '', l).strip().strip('`')))
-        else: prose.append(l.strip())
+        if not fence: prose.append(l.strip()); continue
+        held += ' ' + re.sub(r'^\s*[-*]\s+', '', l).strip().strip('`')
+        if held.count('(') <= held.count(')'):  # else the signature goes on to the next line
+            sigs.add(bare(re.sub(r',?\s+\)', ')', re.sub(r'\(\s+', '(', held)))); held = ''
     sigs |= {bare(x) for x in re.findall(r'`([^`]+)`', ' '.join(prose))}
     return sigs if found else None
 
@@ -487,6 +489,9 @@ def check_graph(plan, root):
                     prose = dep in sps and not signed[dep]
                     if dep not in before[i]:
                         report('C603', v['path'], n, f'consumes from {dep} without depending on it', f'add {dep} to depends_on')
+                    # a bare name of something the producer lists is loose, not wrong
+                    if dep in sps and re.fullmatch(r'[A-Za-z_]\w*', bare(sig)):
+                        prose = prose or sig in {symbol(x) for x in produces[dep]}
                     if dep in sps and bare(sig) not in produces[dep]:
                         report('C604', v['path'], n, f'{dep} does not produce `{sig}`', 'copy the exact signature into both, or fix the source', prose)
                     if shared is not None and bare(sig) not in shared:
@@ -540,9 +545,11 @@ def check_guesses(path, lines):
 
 
 def check_qa(path, lines):
-    block = None; asked = False
+    block = None; asked = fence = False
     for n, l in enumerate(lines + ['### end'], 1):
-        if re.match(r'#{1,3} ', l):  # the next question, or a "## Round" heading, ends this one
+        if l.lstrip().startswith('```'): fence = not fence
+        # the next question, or a "## Round" heading, ends this one; a "#" line in a code fence is not one
+        if (not fence or n > len(lines)) and re.match(r'#{1,3} ', l):
             if block and not block[1]:
                 report('C609', path, block[0], 'question has no answer', 'add "**Answer:** <the owner\'s words>" or "**Answer:** open"')
             block = [n, False] if l.startswith('### ') else None; asked = False
