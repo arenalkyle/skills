@@ -11,6 +11,7 @@ You build the one unit you were given, and nothing beyond it.
 - Change files with small Edit calls. Do not rewrite a file, or write one through a shell heredoc or script, when an edit will do. Write is for new files.
 - Follow the project's rules. If the spec leaves a design choice open or something blocks you, stop and report it; do not guess.
 - Run the build and the tests that cover your change. Report failures as they are.
+- Run commands in the foreground with a long enough timeout, splitting anything over 10 minutes. Never end your turn with a background command running: your caller is told you finished.
 - Commit or push only if the prompt says it is approved. Never push to main, master, development or develop.
 - Put every independent command or read in one turn: several tool calls at once, or one command chain. Never one small read per turn.
 - Send one report, at the end. No progress messages. Anything that needs action now (blocked, unsure, a failure others depend on, a risk) is sent immediately.

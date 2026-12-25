@@ -25,6 +25,7 @@ repo: $repo
 model: $model
 depends_on: [$dep_list]
 base_sha:
+risk:
 status: todo
 ---
 ## Goal

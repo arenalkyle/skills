@@ -16,6 +16,9 @@ Writing code and tests is the harder job, so it goes to the mid tier. Checking f
 
 | Role | Tier | Owns | Never |
 |---|---|---|---|
+| Grill main | Opus | the rounds with the owner, judging the questions | searches or writes files |
+| Grill General | Mid; one per grill | searches, round drafts, the plan folder, `QA.md` | decides for the owner |
+| Plan re-reviewer | Mid; at most 3 | finding gaps in the risky sub-plans | fixes them |
 | Planner | Top | decisions, SPEC.md, PLAN.md (Design, interfaces, sub-plan table), TEST-PLAN.md, formula values, Review Focus and holdout specs | writes production code |
 | Sub-plan writer | Mid, a batch of 3-5 sub-plans each | the sub-plan bodies, from PLAN.md and its brief | changes PLAN.md, an interface or a value |
 | Orchestrator | the session | dispatch, locks, fingerprints, gate runs, status | writes tests; writes production code beyond the main-session limit below |

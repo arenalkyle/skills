@@ -48,6 +48,8 @@ Handoff: <full path, for handoff only>
 - If a permission check denies an action, send `blocker`. Do not get it done another way.
 - **Hand off** at about 120k tokens of your own context. You cannot see that figure, so count agent reports received: hand off at 18. Start no new agents; let running ones finish, or stop them with their work committed; have a sub-agent update the status file and write the handoff file (done, unfinished, next, waiting on the user, limits, and a prompt for the next General); return `handoff` with its path.
 - Given a `Handoff:` path, read that file first and never redo landed work.
+- To wait for your agents, end your turn with a line `waiting: <names>` and no final report: each one that finishes resumes you. Never sleep or poll.
+- If the harness makes you return while agents are still running, send `handoff` and name each agent, its unit and its folder. Their reports will reach the dictator, who passes them on.
 
 ## Output
 
@@ -126,7 +128,7 @@ If the small model fails a task, give it to the mid model; do not retry it. The 
 
 ## What to give each sub-agent
 
-Pick the agent type that fits, if it exists: `finder` for State and any search, `runner` for builds, tests and logs, `builder` for Build, Fix, Land and Close, `reviewer` for Review. They start far smaller than `general-purpose`; use that one only when the task needs a tool they lack.
+Pick the agent type that fits, if it exists: `finder` for State and any search, `researcher` for a question that needs judgment (is this still open? why does it fail?), `designer` for an open design question, `runner` for builds, tests and logs, `builder` for Build, Fix, Land and Close, `reviewer` for Review. They start far smaller than `general-purpose`; use that one only when the task needs a tool they lack.
 
 A sub-agent knows nothing you do not tell it. Fill in every line, tersely: no background or repeats it does not need.
 
@@ -145,7 +147,7 @@ May: <read only | edit | commit | push>
 Your caller only directs: it never writes files, runs commands (cd included), commits, pushes, merges or checks anything. You do all of that for this task, within "May", including any memory, status or handoff file it needs. Your report is validated by another sub-agent, so give evidence.
 Search before reading. Read only the part you need. Do not re-read.
 Keep command output short, but keep errors and exit codes.
-Run a long build or test as one call with a long timeout, or in the background and wait for its notice. Never poll it in a sleep loop.
+Run a long build or test in the foreground with a long timeout; split one that takes over 10 minutes. Never end your turn with a background command running: your caller is told you finished. Never poll in a sleep loop.
 If you are unsure or blocked, stop and say so. Do not guess.
 Report only this form: at most 10 lines, plus one per spec item or failure. No preamble, recap or logs.
   Result: done | not done

@@ -17,8 +17,9 @@ PLAN.md        goal, spec link, Design, Global Constraints, file map, sub-plan t
 STANDARD.md    the standard sub-plan sections, copied from reference/standard-sections.md
 STATUS.md      current state only, overwritten in place; a view of the sub-plan frontmatter
 SPEC.md        the spec (or a link); /grill-the-plan writes it from decisions/
+QA.md          every question asked, its options and the owner's answer; git-ignored, deleted on approval
 decisions/     NNN-<slug>.md, one decision each; TREE.md, open decisions and what they depend on
-findings/      CLAIMS.md (the claims ledger, evidence.md); NN-<slug>.md research; SP-NN-guesses.md (test author); DISPUTE-SP-NN-N.md disputes and plan conflicts
+findings/      CLAIMS.md (the claims ledger, evidence.md); NN-<slug>.md research; SP-NN-guesses.md (test author); GUESSES.md (writers' guesses and their resolutions); DISPUTE-SP-NN-N.md disputes and plan conflicts
 adrs/          draft ADRs; promoted to the repo's ADR folder once the owner approves
 sub-plans/     SP-NN-<slug>.md, one per sub-agent run; frontmatter is the source of truth for status
 tests/         TEST-PLAN.md, locks/SP-NN.sha256, locks/SP-NN.arbiter
@@ -62,9 +63,10 @@ id: SP-NN
 title: <deliverable>
 kind: code | docs | config      # any change to production source is code
 repo: <repo>                    # the repo this sub-plan changes; the gate runs there
-model: sonnet | opus            # the implementer; sonnet unless the work needs top tier
+model: haiku | sonnet | opus    # the implementer; sonnet unless the work is fully decided (haiku) or needs top tier
 depends_on: [SP-..]
 base_sha:                       # orchestrator, HEAD when the sub-plan starts
+risk: none | state | concurrency | persistence | security | parsing   # picks what the re-review reads
 status: todo | red | locked | green | reviewed | done | blocked
 ---
 ## Goal
@@ -80,8 +82,9 @@ Exact paths and sections: SPEC.md sections, decisions, the one existing file who
 - Lock: the files `testlock.ts` freezes after the test review: these test files, plus the shared fixtures and test config they rely on. A file another sub-plan already locks is not locked again; this sub-plan adds its tests in its own test file, or depends on that sub-plan.
 
 ## Interfaces
-- Consumes: exact signatures from earlier sub-plans.
-- Produces: exact names, parameters and return types later sub-plans rely on.
+- Consumes: `exact signature` from SP-NN
+- Consumes: `exact signature` from `path/in/the/repo`
+- Produces: `exact name, parameters and return type`
 
 ## Tests
 Visible tests, each: name, assertions with the spec's exact values (formula results computed by the planner), spec reference. At least one for `kind: code`. `kind: docs` lists checks (Vale, links, id lint); `kind: config` a load or validation test, or a check command.
@@ -103,6 +106,8 @@ What this sub-plan leaves alone.
 ## Stop and report when
 Standard.
 ```
+
+One item per line in Interfaces, so `plan-lint` can check it: the signature is the same text in the producer, the consumer and `PLAN.md` "## Interfaces".
 
 `Standard.` as a section's whole body means that section of the plan's `STANDARD.md`. Write a section out only when this sub-plan differs. `scripts/new-subplan <plan> SP-NN <slug> <kind> <repo> <model> [deps] [--batch]` writes this skeleton with the standard sections filled.
 

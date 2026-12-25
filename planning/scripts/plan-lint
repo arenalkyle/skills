@@ -18,7 +18,8 @@ MAX_QUOTE_LINES = 12
 STAGES = {'grilling', 'grilled', 'planning', 'approved', 'implementing', 'final review', 'awaiting merge', 'done'}
 CLAIM_STATES = {'unverified', 'confirmed', 'refuted', 'unclear', 'judgment'}
 SP_KEYS = {'id', 'title', 'kind', 'repo', 'model', 'depends_on', 'status'}
-SP_OPTIONAL = {'base_sha'}
+SP_OPTIONAL = {'base_sha', 'risk'}
+SP_RISKS = {'none', 'state', 'concurrency', 'persistence', 'security', 'parsing'}
 SP_KINDS = {'code', 'docs', 'config'}
 SP_MODELS = {'haiku', 'sonnet', 'opus'}
 SP_STATES = {'todo', 'red', 'locked', 'green', 'reviewed', 'done', 'merged', 'blocked'}
@@ -230,6 +231,32 @@ def section_bodies(lines):
     return out
 
 
+def items(lines, heading):
+    """(line number, text) per line of a section outside code fences; indented lines join the item above."""
+    out, inside, fence = [], False, False
+    for n, l in enumerate(lines, 1):
+        if l.lstrip().startswith('```'): fence = not fence; continue
+        if fence: continue
+        if l.startswith('## '): inside = l[3:].strip() == heading; continue
+        if not inside or not l.strip(): continue
+        if l[0].isspace() and out and not re.match(r'\s+([-*]|\d+\.)\s', l):
+            out[-1] = (out[-1][0], out[-1][1] + ' ' + l.strip())
+        else:
+            out.append((n, l.rstrip()))
+    return out
+
+
+def file_names(item):
+    """Backticked paths of a Files item; names inside a parenthetical note are not files."""
+    depth, names = 0, set()
+    for i, part in enumerate(item.split('`')):
+        if i % 2 == 0:
+            depth = max(0, depth + part.count('(') - part.count(')'))
+        elif depth == 0 and ' ' not in part:
+            names.add(re.sub(r':L?\d+(-\d+)?$', '', part))
+    return names
+
+
 def check_batch(path, sec):
     n0, body = sec
     rows = [[c.strip() for c in l.strip('|').split('|')] for l in body if l.startswith('|')]
@@ -253,10 +280,12 @@ def check_subplan(path, lines, all_ids):
         report('S402', path, 1, f'frontmatter lacks {k}', f'add {k}:')
     for k in fm.keys() - SP_KEYS - SP_OPTIONAL:
         report('S409', path, 1, f'unknown frontmatter key {k}', 'remove it; layout.md lists the keys')
+    if fm.get('risk') == '':
+        report('S417', path, 1, 'risk: is not set, so the re-review can skip it', f'use one of {sorted(SP_RISKS)}', True)
     expect = os.path.basename(path)[:5]
     if fm.get('id') and fm['id'] != expect:
         report('S403', path, 1, f'id {fm["id"]} does not match file name {expect}', 'make them match')
-    for key, allowed in (('kind', SP_KINDS), ('model', SP_MODELS), ('status', SP_STATES)):
+    for key, allowed in (('kind', SP_KINDS), ('model', SP_MODELS), ('status', SP_STATES), ('risk', SP_RISKS)):
         if fm.get(key) and fm[key] not in allowed:
             report('S404', path, 1, f'{key}: {fm[key]} not allowed', f'use one of {sorted(allowed)}')
     for d in re.findall(r'SP-\d{2}', fm.get('depends_on', '')):
@@ -344,9 +373,142 @@ def check_reality(path, lines, stage):
         if inside and cur and l.strip(): sub[cur].append(l)
     if not body:
         report('R700', path, 1, 'no "## Reality check" section', 'grill-the-plan step 6 writes it', warn); return
-    for s in ('Tools', 'Baselines', 'Overlaps'):
+    for s in ('Tools', 'Baselines', 'Overlaps', 'Producers'):
         if not sub.get(s):
             report('R701', path, body, f'Reality check has no "### {s}" entries', 'fill it, or write "none" with what you checked', warn)
+
+
+def check_lifecycles(path, lines, stage):
+    """Every thing with saved or running state says what happens the second time."""
+    if stage not in ('grilling', 'grilled', 'planning'): return
+    body = section_bodies(lines).get('Lifecycles')
+    if not body:
+        report('R702', path, 1, 'no "## Lifecycles" section', 'grill-the-plan writes the table, or "none (checked: <how>)"', stage != 'grilled'); return
+    n0, rows = body
+    if rows and rows[0].lstrip('-* ').lower().startswith('none'):
+        return
+    table = [[c.strip() for c in l.strip('|').split('|')] for l in rows if l.startswith('|')]
+    if len(table) < 3 or len(table[0]) < 6:
+        report('R703', path, n0, 'Lifecycles needs a table of Thing, Created, Repeated, Resumed, Restart, Two at once', 'add a row per stateful thing'); return
+    for r in table[2:]:
+        if len(r) < len(table[0]) or not all(r):
+            report('R703', path, n0, f'lifecycle row "{r[0]}" has an empty cell', 'decide it, or default it')
+
+
+def bare(sig):
+    return norm(sig.strip().rstrip(';'))
+
+
+def symbol(sig):
+    m = (re.search(r'\b(?:fn|function|def|struct|enum|trait|type|class|interface|const|static)\s+([A-Za-z_]\w*)', sig)
+         or re.search(r'([A-Za-z_]\w*)\s*(?:<[^()]*>)?\(', sig) or re.search(r'([A-Za-z_]\w*)', sig))
+    return m.group(1) if m else None
+
+
+def check_graph(plan, root):
+    """Checks across sub-plans: dependency loops, interfaces, shared files and size."""
+    sub_dir = os.path.join(plan, 'sub-plans')
+    if not os.path.isdir(sub_dir): return
+    sps = {}
+    for f in sorted(os.listdir(sub_dir)):
+        if not re.match(r'^SP-\d{2}.*\.md$', f): continue
+        path = os.path.join(sub_dir, f); lines = read(path); fm = frontmatter(lines) or {}
+        sps[f[:5]] = dict(path=path, deps=re.findall(r'SP-\d{2}', fm.get('depends_on', '')),
+                          repo=fm.get('repo', ''), faces=items(lines, 'Interfaces'), files=items(lines, 'Files'),
+                          tests=items(lines, 'Tests'), batch='Batch' in section_bodies(lines))
+
+    def reach(i):
+        seen, todo = set(), list(sps[i]['deps'])
+        while todo:
+            d = todo.pop()
+            if d in sps and d not in seen:
+                seen.add(d); todo += sps[d]['deps']
+        return seen
+    before = {i: reach(i) for i in sps}
+    for i, v in sps.items():
+        if i in before[i]:
+            report('C602', v['path'], 1, f'{i} depends on itself through a loop', 'remove one depends_on')
+
+    produces = {i: {bare(x) for _, l in v['faces'] if l.startswith('- Produces:') for x in re.findall(r'`([^`]+)`', l)}
+                for i, v in sps.items()}
+    plan_md = os.path.join(plan, 'PLAN.md')
+    shared = None
+    if os.path.isfile(plan_md):
+        text = read(plan_md)
+        if any(l.startswith('## Interfaces') for l in text): shared = norm('\n'.join(text))
+    for i, v in sps.items():
+        for n, l in v['faces']:
+            if not l.startswith('- Consumes:') or re.match(r'- Consumes:\s*(none|nothing)\b', l, re.I):
+                continue
+            m = re.match(r'- Consumes:\s*`([^`]+)`\s+from\s+(?:(SP-\d{2})|`([^`]+)`)', l)
+            if not m:
+                report('C605', v['path'], n, 'Consumes line names no source', 'write "- Consumes: `signature` from SP-NN" (or from `path`)', True); continue
+            sig, dep, src = m.groups()
+            if dep:
+                if dep not in before[i]:
+                    report('C603', v['path'], n, f'consumes from {dep} without depending on it', f'add {dep} to depends_on')
+                if dep in sps and bare(sig) not in produces[dep]:
+                    report('C604', v['path'], n, f'{dep} does not produce `{sig}`', 'copy the exact signature into both, or fix the source')
+                if shared is not None and bare(sig) not in shared:
+                    report('C604', v['path'], n, f'`{sig}` is not in PLAN.md', 'add it under PLAN.md "## Interfaces", copied exactly')
+            else:
+                rel = re.sub(r':L?\d+(-\d+)?$', '', src); name = symbol(sig)
+                # relative to the workspace root, else to the sub-plan's repo
+                fp = next((p for p in (os.path.join(root, rel), os.path.join(root, v['repo'], rel)) if os.path.isfile(p)), '')
+                if not fp or (name and not re.search(rf'\b{name}\b', open(fp, encoding='utf-8', errors='replace').read())):
+                    report('C603', v['path'], n, f'`{name}` is not in {src}', 'cite the file that has it, or the sub-plan that produces it')
+
+    owners = {}
+    for i, v in sps.items():
+        mine = set()
+        for _, l in v['files']:
+            if re.match(r'- (Create|Modify):', l):
+                mine |= file_names(l)
+        for x in mine: owners.setdefault(x, []).append(i)
+        cases = sum(1 for _, l in v['tests'] if re.match(r'(- |\d+\. )', l))
+        if not v['batch'] and (len(mine) > 5 or cases > 8):
+            report('C607', v['path'], 1, f'{len(mine)} files and {cases} tests; the guide is 5 and 8', 'split it, or say why not', True)
+    for name, ids in sorted(owners.items()):
+        loose = [(a, b) for k, a in enumerate(ids) for b in ids[k + 1:] if a not in before[b] and b not in before[a]]
+        if loose:
+            report('C606', sps[loose[0][1]]['path'], 1, f'{name} is also edited by {loose[0][0]}, with no order between them',
+                   'add a depends_on, or move the edit', True)
+
+
+def check_coverage(plan):
+    spec, tp = os.path.join(plan, 'SPEC.md'), os.path.join(plan, 'tests', 'TEST-PLAN.md')
+    if not (os.path.isfile(spec) and os.path.isfile(tp)): return
+    rows = [l for l in read(tp) if l.startswith('|')]
+    for n, l in enumerate(read(spec), 1):
+        m = re.match(r'^\s*[-*]\s+\*\*(R-[A-Z]*\d+)\*\*', l)
+        if not m:
+            if re.match(r'^\s*[-*]\s+.*`verify:', l):
+                report('C601', spec, n, 'requirement without an id, so coverage is not checked', 'start it "- **R-A1** (NNN) ..."', True)
+            continue
+        mine = [r for r in rows if re.search(rf'\b{m.group(1)}\b', r)]
+        if not any(re.search(r'SP-\d{2}', r) for r in mine):
+            report('C601', spec, n, f'{m.group(1)} has no TEST-PLAN row with a sub-plan', 'add the row, naming its sub-plan')
+
+
+def check_guesses(path, lines):
+    for n, l in enumerate(lines, 1):
+        c = [x.strip() for x in l.strip().strip('|').split('|')]
+        if l.startswith('|') and len(c) >= 3 and re.match(r'SP-\d{2}', c[0]) and not c[-1]:
+            report('C608', path, n, f'{c[0]} guess has no resolution', 'fix the plan, ask the owner, or write "builder decides: <why>"')
+
+
+def check_qa(path, lines):
+    block = None; asked = False
+    for n, l in enumerate(lines + ['### end'], 1):
+        if l.startswith('### '):
+            if block and not block[1]:
+                report('C609', path, block[0], 'question has no answer', 'add "**Answer:** <the owner\'s words>" or "**Answer:** open"')
+            block = [n, False]; asked = False
+        elif block:
+            # the owner's words may start on the line after "**Answer:**"
+            if re.match(r'\*\*Answer:\*\*(?!\s*pending\s*$)\s*\S', l) or (asked and l.strip()):
+                block[1] = True
+            asked = asked or l.startswith('**Answer:**')
 
 
 def lint_plan(plan, root):
@@ -363,9 +525,13 @@ def lint_plan(plan, root):
     dnames = os.listdir(dec_dir) if os.path.isdir(dec_dir) else []
     for f in sorted(files):
         rel = os.path.relpath(f, plan).replace(os.sep, '/'); lines = read(f)
-        lines = check_evidence(f, root, lines); secrets(f, lines)
         base = os.path.basename(f)
-        if rel == 'findings/CLAIMS.md':
+        if rel == 'QA.md':  # the owner's own words: no evidence rules
+            secrets(f, lines); check_qa(f, lines); continue
+        lines = check_evidence(f, root, lines); secrets(f, lines)
+        if rel == 'findings/GUESSES.md':
+            check_guesses(f, lines)
+        elif rel == 'findings/CLAIMS.md':
             check_claims(f, lines, stage)
         elif rel.startswith('decisions/') and re.match(r'^\d{3}-', base):
             check_decision(f, lines, dnames)
@@ -380,7 +546,8 @@ def lint_plan(plan, root):
         elif rel == 'PLAN.md':
             check_plan_table(f, lines, ids); placeholders(f, lines); cap(f, lines, 'plan')
         elif rel == 'SPEC.md':
-            placeholders(f, lines); cap(f, lines, 'spec'); check_reality(f, lines, stage)
+            placeholders(f, lines); cap(f, lines, 'spec'); check_reality(f, lines, stage); check_lifecycles(f, lines, stage)
+    check_graph(plan, root); check_coverage(plan)
 
 
 def main():

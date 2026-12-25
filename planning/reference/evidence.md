@@ -70,7 +70,7 @@ Every fact a plan rests on, one block each:
    - the claims, verbatim;
    - the workspace root;
    - this file's "Evidence format";
-   - "Change nothing except your own output file, `findings/verify-<batch>.md`. In it, write one claim block per claim in the ledger format, with your verdict (`confirmed`, `refuted` or `unclear`) and evidence. Quote what the source says, even when it refutes the claim. Run `plan-lint file findings/verify-<batch>.md <root>` and fix every error before you report."
+   - "Change nothing except your own output file, `findings/verify-<batch>.md`. In it, write one claim block per claim in the ledger format, with your verdict (`confirmed`, `refuted` or `unclear`) and evidence. Quote what the source says, even when it refutes the claim. Run `plan-lint file findings/verify-<batch>.md <root>` and fix every error before you report. For command output, keep only the lines that settle the claim, with no local user paths."
 3. Copy the verdicts into CLAIMS.md, delete the batch files, and run `plan-lint` on the plan folder. Re-dispatch each failed entry once to a fresh verifier. If it fails again, mark it `unclear`.
 4. Recheck every `refuted` verdict yourself by opening the cited lines.
 5. A `refuted` or `unclear` claim reopens every decision listed in its **Needed by**.
