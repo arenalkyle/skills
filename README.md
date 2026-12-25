@@ -20,11 +20,26 @@ Other scripts in `planning/scripts/` (tests: `planning/scripts/tests/run.sh`):
 
 Defaults: no ticket system, no commits, no PRs, no worktrees (sub-plans run one at a time); the top model tier is whatever you plan with (Opus or Sonnet). Agents are read-only outside their own files, make no network calls beyond package installs, and never read or print secrets. Each project overrides the defaults in its project notes, a `## Planning` section in `CLAUDE.md` or `AGENTS.md`. Without one, the skills infer your setup from the context you already have (your docs layout, ticket files such as `ENG-123.md`, CI config), show you what they inferred, and propose the section. See [project-notes.md](planning/reference/project-notes.md).
 
+## Agents
+
+Lean sub-agent types in `agents/`.
+
+| Agent | What it does |
+|---|---|
+| `finder` | Finds code, files, facts and history in a repository and reports where they are. Read-only. |
+| `runner` | Runs builds, tests, linters and other checks, or reads long logs and CI output, and reports only what matters. |
+| `builder` | Implements one clearly specified unit of work, checks it and commits locally if allowed. |
+| `fixer` | Fixes review findings and merges reviewed branches, checks the result and commits locally if allowed (a low-effort trial). |
+| `reviewer` | Independently checks finished work against its spec and the project's rules, without changing it. |
+
+`reviewer` mentions [rtk](https://github.com/rtk-ai/rtk); it is optional, plain `git diff` works without it.
+
 ## Install
 
 ```bash
 git clone git@github.com:arenalkyle/skills.git
 for s in grill-the-plan planning implement chief-alone chief-together dictator; do ln -s "$PWD/skills/$s" ~/.claude/skills/$s; done
+mkdir -p ~/.claude/agents && ln -s "$PWD"/skills/agents/*.md ~/.claude/agents/
 ```
 
 ## Status line
