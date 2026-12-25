@@ -37,6 +37,9 @@ Create a folder only when something goes in it.
 **Tech stack:** key languages, libraries, test tools.
 **Execution:** isolation, commits and PRs from the project notes, in one line.
 
+## Design
+The answers from planning step 4, and one rejected alternative.
+
 ## Gates
 The build, test and lint commands, one each.
 
@@ -48,6 +51,9 @@ One line each, exact values copied from the spec. Every sub-plan inherits these.
 
 ## Sub-plans
 | ID | Title | Kind | Model | Depends on |
+
+## Interfaces
+Every signature that crosses a sub-plan boundary, one per line.
 ```
 
 ## Sub-plan (`sub-plans/SP-NN-<slug>.md`)
@@ -73,7 +79,7 @@ Exact paths and sections: SPEC.md sections, decisions, the one existing file who
 
 ## Files
 - Create: `path`
-- Modify: `path:lines`
+- Modify: `path`
 - Test: `path`
 
 ## Interfaces
@@ -101,6 +107,8 @@ What this sub-plan leaves alone.
 ## Stop and report when
 Standard.
 ```
+
+To name lines in Files, write `path:Lstart-end` (`path:Ln` for one) and quote those lines verbatim under the item, each starting with "> " (evidence.md "Evidence format").
 
 One item per line in Interfaces, so `plan-lint` can check it: the signature is the same text in the producer, the consumer and `PLAN.md` "## Interfaces".
 

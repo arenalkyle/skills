@@ -10,7 +10,7 @@ The skills are global; each person's and project's conventions live with them. R
    - existing plan, ADR and decision folders;
    - ticket files (for example, Markdown files named after ticket ids such as `ENG-123.md`);
    - CI config and package scripts.
-3. Show the owner the inferred lines in one block, with each topic's source, and ask once. Then propose them as a `## Planning` section.
+3. Show the owner the inferred lines in one block, with each topic's source, and ask once (in a grill: with the first round as Q0.x, not counted in the round's question limit, and recorded with that round's answers). Then propose them as a `## Planning` section.
 
 Where nothing settles a topic, the default applies. Never block on a missing topic that has a default.
 

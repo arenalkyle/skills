@@ -3,7 +3,7 @@
 Planning copies this file into a plan folder as `STANDARD.md`. A sub-plan section whose whole body is `Standard.` means the text below.
 
 ## Gate
-Write the sub-plan's tests first, with the exact values in Tests, and see each fail on an assertion. Then make them pass. Run the commands under `## Gates` in `PLAN.md` that cover the files you changed; the full set runs once, at landing.
+Write the sub-plan's tests first, with the exact values in Tests, and see each fail on an assertion or because the feature is missing (an unknown CLI flag exits), never on a typo, import or syntax error; tests marked `Red: passes` in `tests/TEST-PLAN.md` are exempt. Then make them pass. Run the commands under `## Gates` in `PLAN.md` that cover the files you changed; the full set runs once, at landing.
 
 ## Report
 At most 10 lines, plus one per test or failure: each test's result, the command run, the files changed, and guesses made. Save anything a later sub-plan needs to `findings/SP-NN-notes.md`, at most 10 lines.

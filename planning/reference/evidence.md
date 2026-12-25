@@ -11,7 +11,7 @@ A citation in backticks, `path:Lstart-end` (or `path:Ln` for one line), with the
 > - Each app has `src/`, with one folder per feature, `src/<feature>/`, and an optional top-level `src/common/` (STR-3).
 ```
 
-Quote only the lines you rely on. For command output, give the command in backticks and its output in a fenced block instead.
+Quote only the lines you rely on. For command output, give the command in backticks and its output in a fenced block instead. Record the command complete, so it can be rerun: never shortened with `...`.
 
 ## Research brief
 
@@ -66,11 +66,11 @@ Every fact a plan rests on, one block each:
 ## Verification sweep
 
 1. Group the `unverified` claims by area (the same files or the same command) into batches of 5-8.
-2. Dispatch one Haiku verifier per batch, in parallel. Its brief:
+2. Dispatch one verifier (agent type `researcher` with `model: "haiku"`) per batch, in parallel. Its brief:
    - the claims, verbatim;
    - the workspace root;
    - this file's "Evidence format";
-   - "Change nothing except your own output file, `findings/verify-<batch>.md`. In it, write one claim block per claim in the ledger format, with your verdict (`confirmed`, `refuted` or `unclear`) and evidence. Quote what the source says, even when it refutes the claim. Run `plan-lint file findings/verify-<batch>.md <root>` and fix every error before you report. For command output, keep only the lines that settle the claim, with no local user paths."
+   - "Change nothing except your own output file, `findings/verify-<batch>.md`. In it, write one claim block per claim in the ledger format, with your verdict (`confirmed`, `refuted` or `unclear`) and evidence. Quote what the source says, even when it refutes the claim. Run `plan-lint file findings/verify-<batch>.md <root>` and fix every error before you report. For command output, keep only the lines that settle the claim, with no local user paths; write the command itself in full, never with `...`."
 3. Copy the verdicts into CLAIMS.md, delete the batch files, and run `plan-lint` on the plan folder. Re-dispatch each failed entry once to a fresh verifier. If it fails again, mark it `unclear`.
 4. Recheck every `refuted` verdict yourself by opening the cited lines.
 5. A `refuted` or `unclear` claim reopens every decision listed in its **Needed by**.

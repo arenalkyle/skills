@@ -19,7 +19,7 @@ Shared by `/grill-the-plan` and `/planning`. Pass `model` on every Agent call. E
 | Grill General | Mid; one per grill | searches, round drafts, the plan folder, `QA.md` | decides for the owner |
 | Plan re-reviewer | Mid; at most 3 | finding gaps in the risky sub-plans | fixes them |
 | Planner | Top | decisions, SPEC.md, PLAN.md (Design, interfaces, sub-plan table), TEST-PLAN.md, formula values | writes production code |
-| Sub-plan writer | Mid, a batch of 3-5 sub-plans each | the sub-plan bodies, from PLAN.md and its brief | changes PLAN.md, an interface or a value |
+| Sub-plan writer | Mid, a batch of 3-5 sub-plans each, or fewer | the sub-plan bodies, from PLAN.md and its brief | changes PLAN.md, an interface or a value |
 
 The builder and reviewer that build the plan are defined by `/dictator`.
 
