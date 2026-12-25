@@ -1,6 +1,6 @@
 # Project notes
 
-The skills are global; each person's and project's conventions live with them. Read the notes before step 1 of any of the three skills.
+The skills are global; each person's and project's conventions live with them. Read the notes before step 1 of `/grill-the-plan` or `/planning`.
 
 ## Finding them
 
@@ -10,7 +10,7 @@ The skills are global; each person's and project's conventions live with them. R
    - existing plan, ADR and decision folders;
    - ticket files (for example, Markdown files named after ticket ids such as `ENG-123.md`);
    - CI config and package scripts.
-3. Show the owner the inferred lines in one block, with each topic's source, and ask once. Then propose them as a `## Planning` section.
+3. Show the owner the inferred lines in one block, with each topic's source, and ask once (in a grill: with the first round as Q0.x, not counted in the round's question limit, and recorded with that round's answers). Then propose them as a `## Planning` section.
 
 Where nothing settles a topic, the default applies. Never block on a missing topic that has a default.
 
@@ -26,11 +26,10 @@ Where nothing settles a topic, the default applies. Never block on a missing top
 | PRs | `none`, `one per plan` (one per repo the plan changes), or `one per sub-plan` | `none` |
 | Tickets | the system (or `none`); where a ticket's text is read from (a local file such as `tickets/<ID>.md`, or a command); how to update it (a command, or `manual`, meaning tell the owner what to change); per plan or per sub-plan | `none`: the skills never touch a ticket system, and never call a remote one unless the notes give the command |
 | First step | a required step before tests, such as a read-back, and where its text goes (for example, a section of the commit message) | none |
-| Network | what the gate may fetch (package installs) | package installs only |
+| Network | what the build and tests may fetch (package installs) | package installs only |
 | Standards | the index file and rules per domain; whether findings cite rule ids; the suppression policy | the repo's lint config |
-| Gate | build, test and lint commands; each test runner's machine-readable report and how to read test names from it; mutation task; skip-marker patterns; docs checks | ask the owner while planning, then propose the line for the notes |
+| Gates | build, test and lint commands; docs checks | ask the owner while planning, then propose the line for the notes |
 | Review history | a file of recurring review findings (review.md "Closing the loop") | `docs/review-history.md`, created on first use |
 | Writing | style guides for docs, PR text and user-facing text | none |
-| CI backstop | a CI check that runs `node testlock.ts verify` | none |
 
 When planning hits a gap in the notes, it asks the owner and then proposes the line for the notes file. It never invents a convention.
