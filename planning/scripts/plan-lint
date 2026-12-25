@@ -428,14 +428,21 @@ def interfaces(faces):
     return out
 
 
-LITERAL = r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])\''
+# a longer '...' string must close before a non-word character, which no pair of Rust lifetimes or labels does
+LITERAL = (r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])\''
+           r'|(?<![\w&<])[rRbBfFuU]{0,2}\'(?:\\.|[^\'\\])*\'(?!\w)')
+PYTHON_TAGS = {'python', 'py', 'python3', 'pyi'}
 
 
 def plan_signatures(lines):
     """Backticked signatures, and code lines, under PLAN.md "## Interfaces"; None without that section."""
     found = inside = fence = comment = False; prose, sigs, held = [], set(), ''
+    tag = ''
     for l in lines:
-        if l.lstrip().startswith('```'): fence = not fence; comment = False; held = ''; continue
+        if l.lstrip().startswith('```'):
+            fence = not fence; comment = False; held = ''
+            tag = l.strip().strip('`{} .').lower()
+            continue
         if not fence and l.startswith('## '):
             inside = l.startswith('## Interfaces'); found = found or inside; continue
         if not inside: continue
@@ -445,8 +452,12 @@ def plan_signatures(lines):
             if '*/' not in l: continue
             l, comment = l.split('*/', 1)[1], False
         # \0 marks a /* left open (group 2); "#[" and "#!" are Rust attributes, not comments
-        code = re.sub(rf'({LITERAL})|/\*.*?\*/|(/\*.*)|//.*|(?<!\S)#(?![\[!]).*',
-                      lambda m: m.group(1) or ('\0' if m.group(2) else ''), l)
+        # in Python "//" divides; untagged, only a def with an operand on both sides is read that way
+        if not tag and re.match(r'\s*(?:[-*]\s+)?`?(?:async\s+)?def\s', held or l):
+            l = re.sub(r'([\w)\]]\s*)//(?=\s*[\w.]+\s*[,)\]])', '\\1\x01', l)
+        slashes = '' if tag in PYTHON_TAGS else r'|/\*.*?\*/|(?P<open>/\*.*)|//.*'
+        code = re.sub(rf'({LITERAL}){slashes}|(?<!\S)#(?![\[!]).*',
+                      lambda m: m.group(1) or ('\0' if m.groupdict().get('open') else ''), l).replace('\x01', '//')
         if '\0' in code: code, comment = code.replace('\0', ''), True
         held += ' ' + re.sub(r'^\s*[-*]\s+', '', code).strip().strip('`')
         parens = re.sub(LITERAL, '', held)  # a paren inside a literal opens nothing
@@ -454,6 +465,20 @@ def plan_signatures(lines):
             sigs.add(bare(re.sub(r',?\s+\)', ')', re.sub(r'\(\s+', '(', held)))); held = ''
     sigs |= {bare(x) for x in re.findall(r'`([^`]+)`', ' '.join(prose))}
     return sigs if found else None
+
+
+def count_tests(tests):
+    """Listed tests plus table rows. Next to a list, only a table headed test or case holds more tests."""
+    listed = sum(1 for _, l in tests if re.match(r'([-*] |\d+\. )', l))
+    tables, last = [], None
+    for n, l in tests:
+        if not l.startswith('|'): continue
+        if n - 1 != last: tables.append([])
+        tables[-1].append(l); last = n
+    for t in tables:
+        if len(t) > 2 and re.match(r'^[|\s:-]+$', t[1]) and (not listed or re.search(r'\b(tests?|cases?)\b', t[0], re.I)):
+            listed += len(t) - 2
+    return listed
 
 
 def check_graph(plan, root):
@@ -522,7 +547,7 @@ def check_graph(plan, root):
             if re.match(r'- (Create|Modify):', l):
                 mine |= file_names(l)
         for x in mine: owners.setdefault((v['repo'], x), []).append(i)
-        cases = sum(1 for _, l in v['tests'] if re.match(r'([-*] |\d+\. )', l))
+        cases = count_tests(v['tests'])
         if not v['batch'] and (len(mine) > 5 or cases > 8):
             report('C607', v['path'], 1, f'{len(mine)} files and {cases} tests; the guide is 5 and 8', 'split it, or say why not', True)
     for (_, name), ids in sorted(owners.items()):
@@ -530,6 +555,20 @@ def check_graph(plan, root):
         if loose:
             report('C606', sps[loose[0][1]]['path'], 1, f'{name} is also edited by {loose[0][0]}, with no order between them',
                    'add a depends_on, or move the edit', True)
+
+
+def loose_requirement(lines, i):
+    """The id a numbered item, paragraph, heading or table row declares with its `verify:`, else None."""
+    m = re.match(r'^\s*(?:(?P<mark>\d+\.\s+|#{3,}\s+|\|\s*)(?:\*\*)?|\*\*|(?=R-[A-Z]*\d+\s+\(\d{3}\)))'
+                 r'(?P<id>R-[A-Z]*\d+)\b', lines[i])
+    if not m: return None
+    text, mark = lines[i], m.group('mark') or ''
+    if not mark.startswith('|'):  # "verify:" may be on a later line of the same paragraph or heading
+        for l in lines[i + 1:]:
+            if re.match(r'\s*(#|\||```|[-*]\s|\d+\.\s|\*\*R-)', l) or (not l.strip() and not mark.startswith('#')):
+                break
+            text += ' ' + l
+    return m.group('id') if '`verify:' in text else None
 
 
 def check_coverage(plan):
@@ -540,15 +579,21 @@ def check_coverage(plan):
     # a table with no rows under its header is not an old plan, just an unfilled one
     data = [r for r in rows[1:] if not re.match(r'^[|\s:-]+$', r)]
     by_id = not data or any(re.search(r'\bR-[A-Z]*\d+\b', r) for r in rows)
-    for n, l in enumerate(read(spec), 1):
+    lines = read(spec)
+    prose = {n for n, _ in prose_lines(lines)}
+    for n, l in enumerate(lines, 1):
         m = re.match(r'^\s*[-*]\s+\*\*(R-[A-Z]*\d+)\*\*', l)
+        rid, loose = m and m.group(1), False
         if not m:
-            if re.match(r'^\s*[-*]\s+.*`verify:', l):
+            if re.match(r'^\s*(?:[-*]|\d+\.)\s+(?!.*\bR-[A-Z]*\d+\b).*`verify:', l):
                 report('C601', spec, n, 'requirement without an id, so coverage is not checked', 'start it "- **R-A1** (NNN) ..."', True)
-            continue
-        mine = [r for r in rows if re.search(rf'\b{m.group(1)}\b', r)]
+                continue
+            rid, loose = (n in prose and loose_requirement(lines, n - 1)), True
+        if not rid: continue
+        mine = [r for r in rows if re.search(rf'\b{rid}\b', r)]
         if not any(re.search(r'SP-\d{2}', r) for r in mine):
-            report('C601', spec, n, f'{m.group(1)} has no TEST-PLAN row with a sub-plan', 'add the row, naming its sub-plan', not by_id)
+            # any other shape than the bullet may be a mention, so it only warns
+            report('C601', spec, n, f'{rid} has no TEST-PLAN row with a sub-plan', 'add the row, naming its sub-plan', loose or not by_id)
 
 
 def check_guesses(path, lines):
