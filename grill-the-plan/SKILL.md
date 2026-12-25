@@ -14,7 +14,7 @@ Reference: [layout](../planning/reference/layout.md), [roles](../planning/refere
 ## Who does what
 
 - **Main session (Opus):** asks the owner the rounds and judges the questions. It searches nothing, reads no code and writes no files. If the session is not on Opus, ask the owner to switch with `/model opus`.
-- **General (Sonnet):** one `general-purpose` agent for the whole grill. It runs everything under "Modes" and "Steps": it sends out the searches, drafts each round, and keeps the plan folder. There, "you" is the General, and "ask the owner" means return it to the main session.
+- **General (Opus):** one `general-purpose` agent for the whole grill. It runs everything under "Modes" and "Steps": it sends out the searches, drafts each round, and keeps the plan folder. There, "you" is the General, and "ask the owner" means return it to the main session.
 - **Its agents:** `finder` (Haiku) only to locate things; `researcher` (Sonnet) for anything that needs judgment; `designer` (Sonnet) for open design questions; `reviewer` (Sonnet) as the spec breaker; a claim verifier is `researcher` with `model: "haiku"` (it has to write its file). If an agent type is missing, use `general-purpose` with that model.
 
 If you were started as the General, skip "Main session".
@@ -23,7 +23,7 @@ If you were started as the General, skip "Main session".
 
 ## Main session
 
-1. Start the General (`model: "sonnet"`): `You are the General. Read <full path of this SKILL.md> and follow it.`, the folder, and the owner's words quoted verbatim as `User said: "…"`.
+1. Start the General (`model: "opus"`): `You are the General. Read <full path of this SKILL.md> and follow it.`, the folder, and the owner's words quoted verbatim as `User said: "…"`.
 2. It returns a draft round or a closing screen. Judge it: drop questions a file could answer, sharpen weak options, add what it missed. Then show it to the owner.
 3. Resume the same General with `SendMessage`: the answers as `User said: "…"`, plus only what you changed in the round. Its context carries over. Start a new one only if that fails, from the plan folder.
 4. Pass a stray report from one of its agents to the General unchanged.
