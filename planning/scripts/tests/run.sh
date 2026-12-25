@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for gate.ts, new-subplan, plan-lint's sub-plan and spec checks, and overlaps. Run: tests/run.sh
+# Tests for gate.ts, new-subplan, plan-lint's sub-plan, spec and findings checks, and overlaps. Run: tests/run.sh
 set -uo pipefail
 S="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REF="$S/../reference"
@@ -60,6 +60,25 @@ printf '# Spec\n## Reality check\n### Tools\n- `x` on main\n### Baselines\nnone:
 expect "empty Overlaps fails" 1 'R701.*Overlaps' python3 "$S/plan-lint" "$P" "$T"
 printf '### Overlaps\n- none\n' >>"$P/SPEC.md"
 expect "full reality check passes" 0 '0 error' python3 "$S/plan-lint" "$P" "$T"
+
+# --- plan-lint file on findings ---
+F="$T/lint/findings"; mkdir -p "$F"
+printf 'one\ntwo\n' >"$T/lint/a.rs"
+printf -- '- The second row is two.\n`a.rs:L2`\n> two\n' >"$F/01-good.md"
+expect "finding: citation under its item fails without a citation on the item" 1 'F701' python3 "$S/plan-lint" file "$F/01-good.md" "$T/lint"
+printf 'The second row is two.\n`a.rs:L2`\n> two\n\n## Unverified\nIs one used? Not checked.\n' >"$F/02-good.md"
+expect "finding: sentence, citation, quote and an open question pass" 0 '0 error' python3 "$S/plan-lint" file "$F/02-good.md" "$T/lint"
+printf -- '- The second row is two: `a.rs:L2`\n> two\n' >"$F/03-good.md"
+expect "finding: list item with its citation passes" 0 '0 error' python3 "$S/plan-lint" file "$F/03-good.md" "$T/lint"
+printf -- '- Nothing backs this.\n' >"$F/04-bad.md"
+expect "finding: list item without evidence fails in file mode" 1 'F701' python3 "$S/plan-lint" file "$F/04-bad.md" "$T/lint"
+printf 'Two is there, `a.rs:2`.\n' >"$F/05-bad.md"
+expect "finding: backticked line without L fails" 1 'E101' python3 "$S/plan-lint" file "$F/05-bad.md" "$T/lint"
+printf '| Item | Where |\n|---|---|\n| two | `a.rs:2` |\n' >"$F/06-table.md"
+expect "finding: a table may point to a line" 0 '0 error' python3 "$S/plan-lint" file "$F/06-table.md" "$T/lint"
+printf 'word %.0s' {1..501} >"$F/07-long.md"
+expect "finding: over 500 words fails in file mode" 1 'B601.*cap 500' python3 "$S/plan-lint" file "$F/07-long.md" "$T/lint"
+expect "verifier output keeps the report cap" 0 '0 error' bash -c "cp '$F/07-long.md' '$F/verify-1.md' && python3 '$S/plan-lint' file '$F/verify-1.md' '$T/lint'"
 
 # --- gate.ts in a scratch repo ---
 R="$T/repo"; mkdir -p "$R"; cd "$R" || exit 1

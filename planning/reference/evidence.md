@@ -13,11 +13,29 @@ A citation in backticks, `path:Lstart-end` (or `path:Ln` for one line), with the
 
 Quote only the lines you rely on. For command output, give the command in backticks and its output in a fenced block instead.
 
+## Research brief
+
+Paste this into the brief of every agent that writes a findings file:
+
+```text
+Answer ONE question: <question>. Write one file, <plan>/findings/NN-<slug>.md, at most 500 words (quotes and code blocks don't count). One subject per file; split a longer list by area.
+Each fact is one sentence, then its citation on the next line, then the cited lines, verbatim and not indented:
+
+The dev profile keeps line tables only.
+`Cargo.toml:L27-28`
+> [profile.dev]
+> debug = "line-tables-only"
+
+In a list, the citation goes on the item's own line. A table may point to `path:line` without a quote.
+What you didn't check goes under "## Unverified", as plain sentences, not list items.
+Run `<skills>/planning/scripts/plan-lint file <your file> <root>` and fix every error by correcting the text, never by dropping a finding. Report only when it passes, with its last line.
+```
+
 ## plan-lint
 
 `${CLAUDE_SKILL_DIR}/../planning/scripts/plan-lint` makes the rules in this file and layout.md mechanical. Every problem prints as `CODE path:line: message -- fix: ...`.
 - `plan-lint <plan-dir> <root>` checks a whole plan folder.
-- `plan-lint file <report.md> <root>` checks one report.
+- `plan-lint file <report.md> <root>` checks one report. A file in `findings/` gets the same checks as in the whole folder.
 - `--fix-lines` re-anchors a citation whose quote has moved.
 
 It checks:

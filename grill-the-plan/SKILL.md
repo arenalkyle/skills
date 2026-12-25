@@ -12,7 +12,7 @@ Reference: [layout](../planning/reference/layout.md), [roles](../planning/refere
 
 **Output.** Write only the rounds, the closing screen, direct answers and one line for a blocker. No progress notes or recaps.
 
-**Reading.** Don't sweep the repo yourself. Send a cheap read-only agent (`finder` if it exists, else Haiku) with one question; it saves what it finds to `findings/NN-<slug>.md` in the evidence format and reports at most 10 lines. Read yourself only the few lines a question turns on. Never read a file twice.
+**Reading.** Don't sweep the repo yourself. Send a cheap read-only agent (`finder` if it exists, else Haiku) with one question; it saves what it finds to `findings/NN-<slug>.md` in the evidence format and reports at most 10 lines. Its brief includes the "Research brief" block of evidence.md, and you run `plan-lint file` on each file as soon as it arrives. Read yourself only the few lines a question turns on. Never read a file twice.
 
 ## Modes
 
