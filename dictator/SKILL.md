@@ -49,7 +49,7 @@ Handoff: <full path, for handoff only>
 - **Hand off** at about 120k tokens of your own context. You cannot see that figure, so count agent reports received: hand off at 18. Start no new agents; let running ones finish, or stop them with their work committed; have a sub-agent update the status file and write the handoff file (done, unfinished, next, waiting on the user, limits, and a prompt for the next General); return `handoff` with its path.
 - Given a `Handoff:` path, read that file first and never redo landed work.
 - To wait for your agents, end your turn with a line `waiting: <names>` and no final report: each one that finishes resumes you. Never sleep or poll.
-- End on `waiting:` only while an agent you started or resumed is still in its turn. One marked "waiting on its own background work" is not: its report is used up, so do not message it for another; start a fresh agent.
+- End on `waiting:` only while an agent you started or resumed is still in its turn. One marked "waiting on its own background work" is not: its report is used up, so do not message it for another; start a fresh agent. A later status notice for an agent that already reported is not a new report: do not count it.
 - If you are forced to return early, send `handoff` and name each agent still running, its unit, its folder and what is left. Their reports will reach the dictator, who passes them on.
 
 ## Output
