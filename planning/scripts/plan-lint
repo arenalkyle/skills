@@ -433,15 +433,21 @@ LITERAL = r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])\''
 
 def plan_signatures(lines):
     """Backticked signatures, and code lines, under PLAN.md "## Interfaces"; None without that section."""
-    found = inside = fence = False; prose, sigs, held = [], set(), ''
+    found = inside = fence = comment = False; prose, sigs, held = [], set(), ''
     for l in lines:
-        if l.lstrip().startswith('```'): fence = not fence; held = ''; continue
+        if l.lstrip().startswith('```'): fence = not fence; comment = False; held = ''; continue
         if not fence and l.startswith('## '):
             inside = l.startswith('## Interfaces'); found = found or inside; continue
         if not inside: continue
         if not fence: prose.append(l.strip()); continue
         # drop comments, keeping string and char literals (group 1) so a "//" inside one survives
-        code = re.sub(rf'({LITERAL})|/\*.*?\*/|//.*|(?<!\S)#(?:\s.*|$)', lambda m: m.group(1) or '', l)
+        if comment:  # inside a /* */ that began on an earlier line
+            if '*/' not in l: continue
+            l, comment = l.split('*/', 1)[1], False
+        # \0 marks a /* left open (group 2); "#[" and "#!" are Rust attributes, not comments
+        code = re.sub(rf'({LITERAL})|/\*.*?\*/|(/\*.*)|//.*|(?<!\S)#(?![\[!]).*',
+                      lambda m: m.group(1) or ('\0' if m.group(2) else ''), l)
+        if '\0' in code: code, comment = code.replace('\0', ''), True
         held += ' ' + re.sub(r'^\s*[-*]\s+', '', code).strip().strip('`')
         parens = re.sub(LITERAL, '', held)  # a paren inside a literal opens nothing
         if parens.count('(') <= parens.count(')'):  # else the signature goes on to the next line

@@ -53,7 +53,7 @@ One line each, exact values copied from the spec. Every sub-plan inherits these.
 | ID | Title | Kind | Model | Depends on |
 
 ## Interfaces
-Every signature that crosses a sub-plan boundary, one per line.
+Every signature that crosses a sub-plan boundary, one per line, each in backticks or inside a fenced block (plan-lint finds no bare line).
 ```
 
 ## Sub-plan (`sub-plans/SP-NN-<slug>.md`)

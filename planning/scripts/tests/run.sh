@@ -200,6 +200,14 @@ printf '## Interfaces\n```rust\n// adder (see below\nconst OPEN: char = %s;\nfn 
 without "paren in a comment or literal holds no lines" C604
 printf '## Interfaces\n```rust\nfn made(a: u32); // adds\n```\n| SP-01 |\n| SP-02 |\n' >"$H/PLAN.md"
 without "trailing comment is not part of a signature" C604
+printf '## Interfaces\n```rust\n/* adder (see below\nfor more */\nfn made(a: u32);\n```\n| SP-01 |\n| SP-02 |\n' >"$H/PLAN.md"
+without "multi-line block comment is not part of a signature" C604
+printf '## Interfaces\n```python\n#adder (see below\nfn made(a: u32); #and (more\n```\n| SP-01 |\n| SP-02 |\n' >"$H/PLAN.md"
+without "# comment without a space is dropped" C604
+printf '## Interfaces\n```rust\n#[must_use] fn made(a: u32);\n```\n| SP-01 |\n| SP-02 |\n' >"$H/PLAN.md"
+sp SP-01 '' '- Produces: `#[must_use] fn made(a: u32)`' src/one.rs
+sp SP-02 SP-01 '- Consumes: `#[must_use] fn made(a: u32)` from SP-01' src/two.rs
+without "Rust attribute is not a comment" C604
 printf '## Interfaces\n- `made()`\n| SP-01 |\n| SP-02 |\n' >"$H/PLAN.md"
 sp SP-01 '' '- Produces: `made()` returning u32' src/one.rs
 sp SP-02 SP-01 '- Consumes: `made` from SP-01' src/two.rs
