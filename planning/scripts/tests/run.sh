@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for gate.ts, new-subplan, plan-lint's sub-plan, spec and findings checks, and overlaps. Run: tests/run.sh
+# Tests for new-subplan, plan-lint's sub-plan, spec and findings checks, and overlaps. Run: tests/run.sh
 set -uo pipefail
 S="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REF="$S/../reference"
@@ -16,8 +16,7 @@ expect() { # name, expected exit (0|nonzero), grep pattern or "", command...
 }
 
 # --- plan folder ---
-P="$T/plans/2026-01-01-demo"; mkdir -p "$P"/{scripts,tests}
-cp "$S/gate.ts" "$S/testlock.ts" "$P/scripts/"
+P="$T/plans/2026-01-01-demo"; mkdir -p "$P"
 cp "$REF/standard-sections.md" "$P/STANDARD.md"
 printf -- '---\nupdated: 2099-01-01\n---\n# Demo status\n- **Stage:** planning\n' >"$P/STATUS.md"
 
@@ -26,6 +25,7 @@ printf -- '---\nupdated: 2099-01-01\n---\n# Demo status\n- **Stage:** planning\n
 expect "scaffold left unfilled fails lint" 1 'S410.*Goal' python3 "$S/plan-lint" "$P" "$T"
 expect "scaffold title placeholder flagged" 1 'S413' python3 "$S/plan-lint" "$P" "$T"
 expect "new-subplan refuses to overwrite" 1 'exists' "$S/new-subplan" "$P" SP-01 widget code app haiku
+expect "new-subplan rejects an unknown flag" 1 'unknown option: --lean' "$S/new-subplan" "$P" SP-09 other code app haiku --lean
 
 fill() { # file: fill every empty scaffold section
   python3 - "$1" <<'PY'
@@ -173,59 +173,6 @@ expect "finding: a table may point to a line" 0 '0 error' python3 "$S/plan-lint"
 printf 'word %.0s' {1..501} >"$F/07-long.md"
 expect "finding: over 500 words fails in file mode" 1 'B601.*cap 500' python3 "$S/plan-lint" file "$F/07-long.md" "$T/lint"
 expect "verifier output keeps the report cap" 0 '0 error' bash -c "cp '$F/07-long.md' '$F/verify-1.md' && python3 '$S/plan-lint' file '$F/verify-1.md' '$T/lint'"
-
-# --- gate.ts in a scratch repo ---
-R="$T/repo"; mkdir -p "$R"; cd "$R" || exit 1
-git init -q; git config user.email t@t; git config user.name t
-echo base >a.md; git add .; git commit -qm base; base=$(git rev-parse HEAD)
-sed -i "s/^base_sha:.*/base_sha: $base/" "$P"/sub-plans/SP-0{1,2}-*.md
-cat >"$P/tests/TEST-PLAN.md" <<'EOF'
-| Requirement (SPEC.md §) | Verify | Test name | Red | Sub-plan |
-|---|---|---|---|---|
-| §1 | test | `adds` | fails | SP-01 |
-| §1 | test | `keeps` | passes | SP-01 |
-EOF
-# The fake runner reads $T/state: red, green, or broken.
-export T
-cat >"$P/scripts/gate-conf.ts" <<'EOF'
-import { readFileSync, writeFileSync } from 'node:fs';
-export class GateFail extends Error {}
-export const fail = (m: string): never => { throw new GateFail(m); };
-export interface Profile { tests?: (d: string, log: number) => void; docs?: (f: readonly string[]) => boolean; markers?: RegExp; globs: readonly string[] }
-export const ASSERTION_RE = /AssertionError/;
-const app: Profile = {
-  tests(dir) {
-    const f = { red: '<failure type="AssertionError" message="2 != 3"/>', broken: '<error type="ReferenceError" message="w is not defined"/>' }[readFileSync(`${process.env['T']}/state`, 'utf8').trim()] ?? '';
-    writeFileSync(`${dir}/r.xml`, `<testsuite><testcase classname="w" name="adds">${f}</testcase><testcase classname="w" name="keeps"/></testsuite>`);
-  },
-  docs: (files) => files.every((f) => !readFileSync(f, 'utf8').includes('BAD')),
-  markers: /\.skip\b/,
-  globs: ['*.js'],
-};
-export const profileOf = (repo: string): Profile | undefined => (repo === 'app' ? app : undefined);
-export interface CheckContext { batchFiles: readonly string[] }
-export const checks: Record<string, (c: CheckContext) => void> = {
-  'SP-02': (c) => { if (c.batchFiles.length > 0 && !['a.md', 'b.md'].includes(c.batchFiles[0] ?? '')) fail('check_SP_02'); },
-};
-EOF
-G="$P/scripts/gate.ts"
-echo red >"$T/state";    expect "red: assertion failure passes red" 0 'GATE PASS SP-01 red' node "$G" SP-01 red
-echo broken >"$T/state"; expect "red: compile-style error fails red" 1 'must fail on an assertion, got error' node "$G" SP-01 red
-echo green >"$T/state";  expect "red: passing test fails red" 1 'got passed' node "$G" SP-01 red
-mkdir -p tests; echo 't' >tests/w.test.js
-node "$P/scripts/testlock.ts" lock "$P" SP-01 tests/w.test.js >/dev/null 2>&1
-expect "green passes" 0 'GATE PASS SP-01 green' node "$G" SP-01 green
-echo 'it.skip(1)' >new.js;  expect "green: new skip marker fails" 1 'marker' node "$G" SP-01 green; rm new.js
-echo '// STUB(SP-01)' >s.js; expect "green: STUB marker fails" 1 'STUB' node "$G" SP-01 green; rm s.js
-echo 'x' >>tests/w.test.js; expect "green: locked test edit fails" 1 'locked' node "$G" SP-01 green
-git checkout -q -- . 2>/dev/null; echo 't' >tests/w.test.js
-echo red >"$T/state"; expect "green: failing test fails" 1 'a test failed' node "$G" SP-01 green
-echo ok >b.md; echo ok >c.md
-expect "docs batch row passes" 0 'GATE PASS SP-02 row 2 green' node "$G" SP-02 green 2
-echo BAD >c.md; expect "docs batch row with bad file fails" 1 'docs check failed' node "$G" SP-02 green 2
-expect "unknown batch row fails" 1 'no row 9' node "$G" SP-02 green 9
-expect "docs whole-diff check sees c.md" 1 'docs check failed' node "$G" SP-02 green
-mv "$P/scripts/gate-conf.ts" "$T/conf"; expect "missing gate-conf.ts fails" 1 'missing' node "$G" SP-01 green; mv "$T/conf" "$P/scripts/gate-conf.ts"
 
 # --- overlaps ---
 expect "overlaps lists unfinished plan" 0 '2026-01-01-demo · grilled' "$S/overlaps" "$T/plans"

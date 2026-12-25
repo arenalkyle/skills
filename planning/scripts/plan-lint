@@ -3,7 +3,7 @@
 CODE path:line: message -- fix: ...   and the exit code is 1 when any error remains.
 
   plan-lint <plan-dir> <root> [--fix-lines]   check a whole plan folder
-  plan-lint file <file.md> <root> [--fix-lines]  check one report (finding, review, dispute, verifier output)
+  plan-lint file <file.md> <root> [--fix-lines]  check one report (finding, review, verifier output)
 
 <root> is the workspace root that evidence paths are relative to.
 --fix-lines rewrites a citation's line range when its quote moved and is found exactly once in the file.
@@ -12,7 +12,7 @@ import os, re, sys, datetime
 
 CAPS = {  # prose words, not counting quotes and code blocks
     'decision': 250, 'claim': 60, 'finding': 500, 'subplan': 1000, 'status': 150,
-    'plan': 1500, 'spec': 2500, 'review': 800, 'dispute': 400, 'report': 800,
+    'plan': 1500, 'spec': 2500, 'review': 800, 'report': 800,
 }
 MAX_QUOTE_LINES = 12
 STAGES = {'grilling', 'grilled', 'planning', 'approved', 'implementing', 'final review', 'awaiting merge', 'done'}
@@ -319,7 +319,7 @@ def check_subplan(path, lines, all_ids):
             if l.startswith('## '): inside = l[3:].strip() == 'Tests'; continue
             if inside and l.strip(): tests = True
         if not tests:
-            report('S407', path, 1, 'kind: code with an empty Tests section', 'list at least one visible test')
+            report('S407', path, 1, 'kind: code with an empty Tests section', 'list at least one test')
     placeholders(path, lines); cap(path, lines, 'subplan')
 
 
@@ -537,8 +537,6 @@ def lint_plan(plan, root):
             check_decision(f, lines, dnames)
         elif rel.startswith('sub-plans/'):
             check_subplan(f, lines, ids)
-        elif rel.startswith('findings/DISPUTE'):
-            cap(f, lines, 'dispute')
         elif rel.startswith('findings/'):
             check_finding(f, lines); cap(f, lines, 'finding')
         elif rel.startswith('reviews/'):
@@ -556,8 +554,7 @@ def main():
         lines = check_evidence(f, root, read(f)); secrets(f, lines)
         base = os.path.basename(f)
         in_findings = os.path.basename(os.path.dirname(os.path.abspath(f))) == 'findings'
-        if 'DISPUTE' in base: kind = 'dispute'
-        elif in_findings and base != 'CLAIMS.md' and not base.startswith('verify-'): kind = 'finding'
+        if in_findings and base != 'CLAIMS.md' and not base.startswith('verify-'): kind = 'finding'
         elif 'review' in base.lower(): kind = 'review'
         else: kind = 'report'
         if kind == 'finding': check_finding(f, lines)

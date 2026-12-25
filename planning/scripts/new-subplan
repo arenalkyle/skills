@@ -3,9 +3,9 @@
 #   new-subplan <plan> SP-NN <slug> <kind> <repo> <model> [depends,comma,separated] [--batch]
 # The writer then fills Goal, Read first, Files, Interfaces, Tests, Steps and Out of scope.
 set -euo pipefail
-batch=0; lean=0; args=()
+batch=0; args=()
 for a in "$@"; do
-  case $a in --batch) batch=1 ;; --lean) lean=1 ;; *) args+=("$a") ;; esac
+  case $a in --batch) batch=1 ;; --*) echo "unknown option: $a" >&2; exit 2 ;; *) args+=("$a") ;; esac
 done
 set -- "${args[@]}"
 (( $# >= 6 )) || { sed -n 3,4p "$0" >&2; exit 2; }
@@ -24,7 +24,6 @@ kind: $kind
 repo: $repo
 model: $model
 depends_on: [$dep_list]
-base_sha:
 risk:
 status: todo
 ---
@@ -39,12 +38,12 @@ status: todo
 ## Tests
 
 ## Steps
-- [ ] Last: $( (( lean )) && echo "the sub-plan's tests and the PLAN.md gates that cover them pass." || echo "\`gate.ts $id green\` prints its PASS line." )
+- [ ] Last: the sub-plan's tests and the PLAN.md gates that cover them pass.
 
 EOF
   if (( batch )); then cat <<'EOF'
 ## Batch
-One agent per row; each runs `node gate.ts SP-NN green <row>`.
+One builder works through the rows and sets each row's status.
 
 | Row | Files | Status |
 |---|---|---|

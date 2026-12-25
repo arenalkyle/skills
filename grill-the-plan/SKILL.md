@@ -148,4 +148,4 @@ Each round:
 2. The proxy answers each question with its reasoning.
 3. Where you disagree, reply once with your evidence. Then you decide.
 
-Mark each decision `Decided by: delegated (main + proxy)`, and note the proxy's dissent where it had one. In step 9, the owner screen becomes a summary the owner can veto line by line. A veto is a spec change (`/implement` step 6).
+Mark each decision `Decided by: delegated (main + proxy)`, and note the proxy's dissent where it had one. In step 9, the owner screen becomes a summary the owner can veto line by line. A vetoed line reopens that decision: go back to step 4 for it and update `SPEC.md`.

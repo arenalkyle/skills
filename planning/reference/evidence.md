@@ -1,6 +1,6 @@
 # Evidence and claims
 
-Shared by `/grill-the-plan`, `/planning` and `/implement`. Every finding, verdict, dispute and review item that rests on a file uses this format, so a reviewer can open the exact lines and `plan-lint` can test the quote mechanically.
+Shared by `/grill-the-plan` and `/planning`. Every finding, verdict and review item that rests on a file uses this format, so a reviewer can open the exact lines and `plan-lint` can test the quote mechanically.
 
 ## Evidence format
 
@@ -44,7 +44,7 @@ It checks:
 - **Factual findings:** each statement in `findings/` cites evidence or a claim.
 - **Size:** word caps per document, and placeholder text.
 
-**Every agent runs it on what it wrote and reports only when it passes.** The orchestrator reruns it before accepting a report, and rejects any report that fails. Because plan-lint re-reads every quote on each run, a stale fact fails the lint instead of sitting in the plan.
+**Every agent runs it on what it wrote and reports only when it passes.** Whoever dispatched the agent reruns it before accepting a report, and rejects any report that fails. Because plan-lint re-reads every quote on each run, a stale fact fails the lint instead of sitting in the plan.
 
 ## Claims ledger (`findings/CLAIMS.md`)
 

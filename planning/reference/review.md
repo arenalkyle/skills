@@ -1,11 +1,11 @@
 # Code review
 
-Used by the sub-plan reviewer and the final reviewer. The goal is to catch, before a human or a bot does, the issues automated PR reviewers such as Copilot and Linear raise, and then to remove each finding's whole class.
+For a code review report, such as one saved under a plan's `reviews/`, which `plan-lint` checks. The goal is to catch, before a human or a bot does, the issues automated PR reviewers such as Copilot and Linear raise, and then to remove each finding's whole class.
 
 ## Passes
 
-1. **Tools.** Run the gate, the repo's linters and the type checker. Report their failures as findings, and spend no review time on what they already catch.
-2. **Bug hunt.** For each hunk in `git diff <base_sha>`, plus each new file from `git status --short`, run the checklist below.
+1. **Tools.** Run the commands under `## Gates` in `PLAN.md`, the repo's linters and the type checker. Report their failures as findings, and spend no review time on what they already catch.
+2. **Bug hunt.** For each hunk in `git diff <base>` (the commit the change started from), plus each new file from `git status --short`, run the checklist below.
 3. **Spec and standards.**
    - **Spec:** every requirement of the sub-plan is met, and nothing outside its scope was added.
    - **Standards:** the rules in the project's standards files for the domains the diff touches, citing rule ids where the project uses them.
