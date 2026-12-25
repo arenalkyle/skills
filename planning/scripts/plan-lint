@@ -35,6 +35,8 @@ NEAR_MISS = [
 ]
 SECRET = re.compile(r'(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|sk-[A-Za-z0-9_-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})')
 PLACEHOLDER = re.compile(r'\b(TBD|TODO|FIXME|XXX)\b|^\s*\.\.\.\s*$|[Ll]orem ipsum')
+LINES = re.compile(r':L?\d+(?:-\d+)?(?:,\s*L?\d+(?:-\d+)?)*$')  # the line suffix of a path
+ENTRY = r'`([^`]+)`\s+from\s+(?:(SP-\d{2})|`([^`]+)`)'  # one Consumes entry: signature and source
 
 errors = warnings = 0
 fix = '--fix-lines' in sys.argv
@@ -252,8 +254,8 @@ def file_names(item):
     for i, part in enumerate(item.split('`')):
         if i % 2 == 0:
             depth = max(0, depth + part.count('(') - part.count(')'))
-        elif depth == 0 and ' ' not in part:
-            names.add(re.sub(r':L?\d+(-\d+)?$', '', part))
+        elif depth == 0 and ' ' not in LINES.sub('', part):
+            names.add(LINES.sub('', part))
     return names
 
 
@@ -400,9 +402,44 @@ def bare(sig):
 
 
 def symbol(sig):
-    m = (re.search(r'\b(?:fn|function|def|struct|enum|trait|type|class|interface|const|static)\s+([A-Za-z_]\w*)', sig)
+    m = (re.search(r'\bfunc\s+(?:\([^)]*\)\s*)?([A-Za-z_]\w*)', sig)  # Go, with or without a receiver
+         or re.search(r'\b(?:fn|function|def|struct|enum|trait|type|class|interface|const|static)\s+([A-Za-z_]\w*)', sig)
          or re.search(r'([A-Za-z_]\w*)\s*(?:<[^()]*>)?\(', sig) or re.search(r'([A-Za-z_]\w*)', sig))
     return m.group(1) if m else None
+
+
+def interfaces(faces):
+    """[kind, line, text after the bullet] per Interfaces entry. Nested bullets belong to the
+    "- Produces:" or "- Consumes:" bullet above them; an empty header with nested entries is dropped."""
+    out, kind, head = [], None, None
+    for n, l in faces:
+        top = re.match(r'- (Produces|Consumes):\s*(.*)', l)
+        if top:
+            kind, head = top.group(1), [top.group(1), n, top.group(2)]
+            out.append(head)
+        elif kind and l[0].isspace():
+            text = re.sub(r'^\s*(?:[-*]|\d+\.)\s+', '', l)
+            # under a header with its own entry, only a backticked bullet is another entry
+            if kind == 'Produces' or not head[2] or text.startswith('`'):
+                if not head[2] and head in out: out.remove(head)
+                out.append([kind, n, text])
+        else:
+            kind = None
+    return out
+
+
+def plan_signatures(lines):
+    """Backticked signatures, and code lines, under PLAN.md "## Interfaces"; None without that section."""
+    found = inside = fence = False; prose, sigs = [], set()
+    for l in lines:
+        if l.lstrip().startswith('```'): fence = not fence; continue
+        if not fence and l.startswith('## '):
+            inside = l.startswith('## Interfaces'); found = found or inside; continue
+        if not inside: continue
+        if fence: sigs.add(bare(re.sub(r'^\s*[-*]\s+', '', l).strip().strip('`')))
+        else: prose.append(l.strip())
+    sigs |= {bare(x) for x in re.findall(r'`([^`]+)`', ' '.join(prose))}
+    return sigs if found else None
 
 
 def check_graph(plan, root):
@@ -429,34 +466,37 @@ def check_graph(plan, root):
         if i in before[i]:
             report('C602', v['path'], 1, f'{i} depends on itself through a loop', 'remove one depends_on')
 
-    produces = {i: {bare(x) for _, l in v['faces'] if l.startswith('- Produces:') for x in re.findall(r'`([^`]+)`', l)}
-                for i, v in sps.items()}
+    faces = {i: interfaces(v['faces']) for i, v in sps.items()}
+    produces = {i: {bare(x) for k, _, t in f if k == 'Produces' for x in re.findall(r'`([^`]+)`', t)}
+                for i, f in faces.items()}
+    # a producer written in prose has no signature to compare with, so a mismatch only warns
+    signed = {i: any(k == 'Produces' and t.startswith('`') for k, _, t in f) for i, f in faces.items()}
     plan_md = os.path.join(plan, 'PLAN.md')
-    shared = None
-    if os.path.isfile(plan_md):
-        text = read(plan_md)
-        if any(l.startswith('## Interfaces') for l in text): shared = norm('\n'.join(text))
+    shared = plan_signatures(read(plan_md)) if os.path.isfile(plan_md) else None
+    more = re.compile(r'\s*(?:[,;]\s*(?:and\s+)?|and\s+)' + ENTRY)
     for i, v in sps.items():
-        for n, l in v['faces']:
-            if not l.startswith('- Consumes:') or re.match(r'- Consumes:\s*(none|nothing)\b', l, re.I):
+        for kind, n, text in faces[i]:
+            if kind != 'Consumes' or re.match(r'(none|nothing)\b', text, re.I):
                 continue
-            m = re.match(r'- Consumes:\s*`([^`]+)`\s+from\s+(?:(SP-\d{2})|`([^`]+)`)', l)
+            m = re.match(ENTRY, text)
             if not m:
                 report('C605', v['path'], n, 'Consumes line names no source', 'write "- Consumes: `signature` from SP-NN" (or from `path`)', True); continue
-            sig, dep, src = m.groups()
-            if dep:
-                if dep not in before[i]:
-                    report('C603', v['path'], n, f'consumes from {dep} without depending on it', f'add {dep} to depends_on')
-                if dep in sps and bare(sig) not in produces[dep]:
-                    report('C604', v['path'], n, f'{dep} does not produce `{sig}`', 'copy the exact signature into both, or fix the source')
-                if shared is not None and bare(sig) not in shared:
-                    report('C604', v['path'], n, f'`{sig}` is not in PLAN.md', 'add it under PLAN.md "## Interfaces", copied exactly')
-            else:
-                rel = re.sub(r':L?\d+(-\d+)?$', '', src); name = symbol(sig)
-                # relative to the workspace root, else to the sub-plan's repo
-                fp = next((p for p in (os.path.join(root, rel), os.path.join(root, v['repo'], rel)) if os.path.isfile(p)), '')
-                if not fp or (name and not re.search(rf'\b{name}\b', open(fp, encoding='utf-8', errors='replace').read())):
-                    report('C603', v['path'], n, f'`{name}` is not in {src}', 'cite the file that has it, or the sub-plan that produces it')
+            while m:
+                sig, dep, src = m.groups(); m = more.match(text, m.end())
+                if dep:
+                    prose = dep in sps and not signed[dep]
+                    if dep not in before[i]:
+                        report('C603', v['path'], n, f'consumes from {dep} without depending on it', f'add {dep} to depends_on')
+                    if dep in sps and bare(sig) not in produces[dep]:
+                        report('C604', v['path'], n, f'{dep} does not produce `{sig}`', 'copy the exact signature into both, or fix the source', prose)
+                    if shared is not None and bare(sig) not in shared:
+                        report('C604', v['path'], n, f'`{sig}` is not in PLAN.md', 'add it under PLAN.md "## Interfaces", copied exactly', prose)
+                else:
+                    rel = LINES.sub('', src); name = symbol(sig)
+                    # relative to the workspace root, else to the sub-plan's repo
+                    fp = next((p for p in (os.path.join(root, rel), os.path.join(root, v['repo'], rel)) if os.path.isfile(p)), '')
+                    if not fp or (name and not re.search(rf'\b{name}\b', open(fp, encoding='utf-8', errors='replace').read())):
+                        report('C603', v['path'], n, f'`{name}` is not in {src}', 'cite the file that has it, or the sub-plan that produces it')
 
     owners = {}
     for i, v in sps.items():
@@ -464,11 +504,11 @@ def check_graph(plan, root):
         for _, l in v['files']:
             if re.match(r'- (Create|Modify):', l):
                 mine |= file_names(l)
-        for x in mine: owners.setdefault(x, []).append(i)
-        cases = sum(1 for _, l in v['tests'] if re.match(r'(- |\d+\. )', l))
+        for x in mine: owners.setdefault((v['repo'], x), []).append(i)
+        cases = sum(1 for _, l in v['tests'] if re.match(r'([-*] |\d+\. )', l))
         if not v['batch'] and (len(mine) > 5 or cases > 8):
             report('C607', v['path'], 1, f'{len(mine)} files and {cases} tests; the guide is 5 and 8', 'split it, or say why not', True)
-    for name, ids in sorted(owners.items()):
+    for (_, name), ids in sorted(owners.items()):
         loose = [(a, b) for k, a in enumerate(ids) for b in ids[k + 1:] if a not in before[b] and b not in before[a]]
         if loose:
             report('C606', sps[loose[0][1]]['path'], 1, f'{name} is also edited by {loose[0][0]}, with no order between them',
@@ -479,6 +519,8 @@ def check_coverage(plan):
     spec, tp = os.path.join(plan, 'SPEC.md'), os.path.join(plan, 'tests', 'TEST-PLAN.md')
     if not (os.path.isfile(spec) and os.path.isfile(tp)): return
     rows = [l for l in read(tp) if l.startswith('|')]
+    # a plan written before requirement ids has none in any row: coverage can only warn there
+    by_id = any(re.search(r'\bR-[A-Z]*\d+\b', r) for r in rows)
     for n, l in enumerate(read(spec), 1):
         m = re.match(r'^\s*[-*]\s+\*\*(R-[A-Z]*\d+)\*\*', l)
         if not m:
@@ -487,28 +529,30 @@ def check_coverage(plan):
             continue
         mine = [r for r in rows if re.search(rf'\b{m.group(1)}\b', r)]
         if not any(re.search(r'SP-\d{2}', r) for r in mine):
-            report('C601', spec, n, f'{m.group(1)} has no TEST-PLAN row with a sub-plan', 'add the row, naming its sub-plan')
+            report('C601', spec, n, f'{m.group(1)} has no TEST-PLAN row with a sub-plan', 'add the row, naming its sub-plan', not by_id)
 
 
 def check_guesses(path, lines):
     for n, l in enumerate(lines, 1):
         c = [x.strip() for x in l.strip().strip('|').split('|')]
-        if l.startswith('|') and len(c) >= 3 and re.match(r'SP-\d{2}', c[0]) and not c[-1]:
+        if l.startswith('|') and re.match(r'SP-\d{2}', c[0]) and (len(c) < 3 or c[-1] in ('', '-')):
             report('C608', path, n, f'{c[0]} guess has no resolution', 'fix the plan, ask the owner, or write "builder decides: <why>"')
 
 
 def check_qa(path, lines):
     block = None; asked = False
     for n, l in enumerate(lines + ['### end'], 1):
-        if l.startswith('### '):
+        if re.match(r'#{1,3} ', l):  # the next question, or a "## Round" heading, ends this one
             if block and not block[1]:
                 report('C609', path, block[0], 'question has no answer', 'add "**Answer:** <the owner\'s words>" or "**Answer:** open"')
-            block = [n, False]; asked = False
+            block = [n, False] if l.startswith('### ') else None; asked = False
         elif block:
             # the owner's words may start on the line after "**Answer:**"
-            if re.match(r'\*\*Answer:\*\*(?!\s*pending\s*$)\s*\S', l) or (asked and l.strip()):
+            marked = l.startswith('**Answer:**')
+            said = l[len('**Answer:**'):].strip() if marked else l.strip() if asked else ''
+            if said and not re.fullmatch(r'pending[.!]?', said, re.I):
                 block[1] = True
-            asked = asked or l.startswith('**Answer:**')
+            asked = asked or marked
 
 
 def lint_plan(plan, root):

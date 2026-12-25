@@ -6,7 +6,8 @@ Shared by `/grill-the-plan` and `/planning`. Pass `model` on every Agent call. E
 
 | Tier | Default | Used for |
 |---|---|---|
-| **Top** | the session's model when planning (Opus or Sonnet; the project notes may fix it) | grilling, planning |
+| **Top** | the session's model when planning (Opus or Sonnet; the project notes may fix it) | planning |
+| **Grilling** | Opus, as `/grill-the-plan` requires | grill main |
 | **Mid** | Sonnet | grill General, plan re-reviewer, sub-plan writer |
 | **Low** | Haiku | claim verifiers |
 

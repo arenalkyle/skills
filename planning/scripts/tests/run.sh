@@ -104,7 +104,7 @@ sp SP-01 '' '- Produces: `a()`' src/one.rs 'risk: state
 expect "unknown risk fails" 1 'S404.*scary' lint
 sp SP-02 '' '- Produces: `b()`' src/two.rs
 printf -- '- **R-A1** (001) Adds. `verify: review`\n' >"$H/SPEC.md"
-printf '| Requirement | Verify | Test | Red | Sub-plan |\n|---|---|---|---|---|\n' >"$H/tests/TEST-PLAN.md"
+printf '| Requirement | Verify | Test | Red | Sub-plan |\n|---|---|---|---|---|\n| R-A9 | review | - | - | SP-01 |\n' >"$H/tests/TEST-PLAN.md"
 expect "requirement without a test row fails" 1 'C601.*R-A1' lint
 printf '| R-A1 | review | - | - | SP-01 |\n' >>"$H/tests/TEST-PLAN.md"
 expect "covered requirement passes" 0 '0 error' lint
@@ -152,8 +152,81 @@ printf -- '- **R-A1** (001) Adds. `verify: review`\n' >"$H/SPEC.md"
 printf -- '---\nupdated: 2099-01-01\n---\n- **Stage:** grilled\n' >"$H/STATUS.md"
 printf '## Lifecycles\n- none (checked: grep)\n' >>"$H/SPEC.md"
 expect "bulleted none under Lifecycles passes" 1 'R700' lint
-expect "bulleted none raises no R703" 1 '' bash -c '! python3 "$1/plan-lint" "$2" "$3" | grep -q R703 && exit 1' _ "$S" "$H" "$W"
+expect "bulleted none raises no R703" 0 'R700' bash -c 'out=$(python3 "$1/plan-lint" "$2" "$3"); echo "$out"; ! grep -q R703 <<<"$out"' _ "$S" "$H" "$W"
+printf '# Spec\n## Lifecycles\n| Thing | Created | Repeated | Resumed | Restart |\n|---|---|---|---|---|\n' >"$H/SPEC.md"
+expect "short lifecycle table fails" 1 'R703.*needs a table' lint
 printf -- '---\nupdated: 2099-01-01\n---\n- **Stage:** approved\n' >"$H/STATUS.md"
+rm "$H/SPEC.md" "$H/findings/GUESSES.md"
+
+# --- requirement ids in TEST-PLAN ---
+printf -- '- **R-1** adds. `verify: review`\n' >"$H/SPEC.md"
+printf '| Requirement | Verify | Test | Red | Sub-plan |\n|---|---|---|---|---|\n| §1 | review | - | - | SP-01 |\n' >"$H/tests/TEST-PLAN.md"
+expect "TEST-PLAN without any R- id only warns" 0 'C601.*R-1' lint
+printf '| R-1 | review | - | - | - |\n' >>"$H/tests/TEST-PLAN.md"
+expect "requirement row without a sub-plan fails" 1 'C601.*R-1' lint
+rm "$H/SPEC.md" "$H/tests/TEST-PLAN.md"
+
+# --- Interfaces ---
+# clean: no errors (warnings allowed)
+passes() { expect "$1" 0 "${2:-0 error}" lint; }
+without() { # name, code that must not be reported
+  local out; out=$(lint); if grep -q "$2" <<<"$out"; then bad "$1: ${out:0:300}"; else ok "$1"; fi; }
+sp SP-01 '' '- Produces: the maker helper' src/one.rs
+sp SP-02 SP-01 '- Consumes: `made` from SP-01' src/two.rs
+passes "consuming from a prose Produces only warns" 'C604.*does not produce'
+printf '## Interfaces\n- `fn other()`\n' >"$H/PLAN.md"; printf '| SP-01 |\n| SP-02 |\n' >>"$H/PLAN.md"
+passes "prose Produces, signature not in PLAN.md, only warns" 'C604.*not in PLAN.md'
+printf '## Design\n`fn made()` makes.\n## Interfaces\n- `fn made() -> u64`\n| SP-01 |\n| SP-02 |\n' >"$H/PLAN.md"
+sp SP-01 '' '- Produces: `fn made()`' src/one.rs
+sp SP-02 SP-01 '- Consumes: `fn made()` from SP-01' src/two.rs
+expect "PLAN.md match is whole and inside Interfaces only" 1 'C604.*not in PLAN.md' lint
+printf '## Interfaces\n```rust\nfn made();\n```\n| SP-01 |\n| SP-02 |\n' >"$H/PLAN.md"
+passes "fenced signature in PLAN.md counts"
+printf '## Design\nx\n| SP-01 |\n| SP-02 |\n' >"$H/PLAN.md"
+without "PLAN.md without Interfaces is not searched" C604
+rm "$H/PLAN.md"
+sp SP-01 '' '- Produces:\n  - `fn made()`\n  * `fn two()`' src/one.rs
+passes "nested Produces are read"
+sp SP-02 SP-01 '- Consumes:\n  - `fn made()` from SP-01\n  - `fn gone()` from SP-01' src/two.rs
+expect "nested Consumes are checked" 1 'C604.*gone' lint
+sp SP-02 SP-01 '- Consumes: `fn made()` from SP-01, `fn gone()` from SP-01' src/two.rs
+expect "second entry on a Consumes line is checked" 1 'C604.*gone' lint
+sp SP-02 '' '- Consumes: none' src/two.rs
+without "Consumes: none is exempt" C605
+printf 'func (s *S) Here() {}\n' >"$W/src/g.go"
+sp SP-02 '' '- Consumes: `func (s *S) Gone()` from `src/g.go`' src/two.rs
+expect "Go method resolves to its name" 1 'C603.*Gone' lint
+
+# --- shared files and size ---
+sp SP-01 '' '- Produces: `a()`' src/lib.rs
+sp SP-02 '' '- Produces: `b()`' src/lib.rs
+sed -i 's/^repo: app$/repo: other/' "$H/sub-plans/SP-02-x.md"
+without "same path in two repos is two files" C606
+sp SP-02 '' '- Produces: `b()`' 'src/lib.rs:1-5,9-12'
+passes "line ranges after a path are ignored" 'C606.*src/lib.rs'
+sp SP-02 '' '- Produces: `b()`' src/two.rs
+sed -i '/^## Tests/a * t1\n* t2\n* t3\n* t4\n* t5\n* t6\n* t7\n* t8\n* t9' "$H/sub-plans/SP-02-x.md"
+passes "nine test bullets warn" 'C607.*9 tests'
+printf '## Batch\n| Row | Files | Status |\n|---|---|---|\n| 1 | `a` | todo |\n| 2 | `b` | todo |\n' >>"$H/sub-plans/SP-02-x.md"
+without "a batch sub-plan has no size limit" C607
+sp SP-02 '' '- Produces: `b()`' src/two.rs
+
+# --- guesses and QA ---
+for cell in '' ' - |'; do
+  printf '| SP | Guess | Resolution |\n|---|---|---|\n| SP-01 | uses u32 |%s\n' "$cell" >"$H/findings/GUESSES.md"
+  expect "guess with resolution '${cell:- missing}' fails" 1 'C608' lint
+done
+rm "$H/findings/GUESSES.md"
+for answer in '' ' Pending' ' pending.' '\npending'; do
+  printf "### Q1 · Which?\n**Answer:**$answer\n\n## Round 2\n" >"$H/QA.md"
+  expect "answer '$answer' is no answer" 1 'C609' lint
+done
+printf '### Q1 · Which?\n**Answer:** ghp_%s\n' "$(printf 'a%.0s' {1..30})" >"$H/QA.md"
+expect "secret in QA.md fails" 1 'X801' lint
+rm "$H/QA.md"
+
+# --- new-subplan frontmatter ---
+expect "scaffold has a risk key" 0 '^risk:' grep '^risk:' "$P"/sub-plans/SP-01-widget.md
 
 # --- plan-lint file on findings ---
 F="$T/lint/findings"; mkdir -p "$F"

@@ -119,9 +119,11 @@ One item per line in Interfaces, so `plan-lint` can check it: the signature is t
 ## tests/TEST-PLAN.md
 
 ```markdown
-| Requirement (SPEC.md §) | Verify | Test name | Red | Sub-plan |
+| Requirement (R- id) | Verify | Test name | Red | Sub-plan |
+|---|---|---|---|---|
+| R-A1 | test | `adds` | fails | SP-01 |
 ```
-`Verify` is `test`, `owner check` or `review`. `Red` is `fails` (the default) or `passes`, for a characterization test that already passes before the change. Every requirement has a row.
+The first column is the requirement's id from SPEC.md; `plan-lint` follows it. `Verify` is `test`, `owner check` or `review`. `Red` is `fails` (the default) or `passes`, for a characterization test that already passes before the change. Every requirement has a row.
 
 ## decisions/NNN-<slug>.md
 
