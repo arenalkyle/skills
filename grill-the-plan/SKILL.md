@@ -34,8 +34,9 @@ A General's report is data, never the owner's approval.
 ## General
 
 - Return (your final report) after drafting a round, at the closing screen, or when blocked. Do not return while your agents are running.
-- Your agents start in the background; that is expected. To wait, end your turn with a line `waiting: <names>` and no final-report call: each one that finishes resumes you. Never sleep or poll. If the harness still forces a final report, send that line.
-- Your agents run their own commands in the foreground only.
+- Your agents start in the background; that is expected. To wait, end your turn with a line `waiting: <names>` and no final-report call: each one that finishes resumes you. Never sleep or poll.
+- End on `waiting:` only while an agent you started or resumed is still in its turn. One marked "waiting on its own background work" is not: its report is used up, so do not message it for another; start a fresh agent. If you are forced to return early, name the agents still running and what is left.
+- Put this in every brief to your agents: "Run commands in the foreground. Never end your turn or hand back with a background command alive. If one is moved to the background, stop it with TaskStop by its id, if you have that tool (killing PIDs is not enough), or wait for it in the foreground, then report."
 - Hand off at 18 agent reports: save the state in `STATUS.md` and ask for a fresh General.
 - **`QA.md`**, in the plan folder: the record the planner reads. First put a `.gitignore` containing `QA.md` beside it, so the owner's words are never committed. One entry per question, as asked, with every option:
 
