@@ -141,10 +141,10 @@ The run goes on without the user. Never ask them to clear, restart or continue i
 Name the model on every sub-agent call, the cheapest that can do the job:
 
 - **Haiku:** State, search, running checks, merges without conflicts, status updates, and small fixes.
-- **Sonnet:** Build, larger fixes, first review of units whose `risk` is `none`, and anything about security, concurrency or data loss. Units with other `risk` are reviewed on the session's model; with no plan, count state, concurrency, saved data, security and parsing as risky. A review model named in the project's or user's CLAUDE.md or settings wins.
+- **Sonnet:** Build, larger fixes, first review only of units whose `risk` is `none`, and building or fixing anything about security, concurrency or data loss. Units whose `risk` is not `none` are reviewed on the session's model; with no plan, count state, concurrency, saved data, security and parsing as risky. A review model named in the project's or user's CLAUDE.md or settings wins.
 - A designer runs on the session's model. The session's model is passed by its short name on every Agent call that uses it. If the user stayed on a model the session cannot name, it is the one they told. A general default for sub-agents is not a review model.
 
-If the small model fails a task, give it to the mid model; do not retry it. The user's or the project's model rules win over this list.
+If Haiku fails a task, give it to Sonnet; do not retry it. The user's or the project's model rules win over this list.
 
 ## What to give each sub-agent
 
