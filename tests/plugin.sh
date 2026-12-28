@@ -54,10 +54,58 @@ scripts_lf() {
   ! grep -E '(^|[[:space:]])[iw]/(crlf|mixed)' <<<"$eol"
 }
 
+# text_scan <commits|names> <path>...: prints each offending line of the files under the paths.
+text_scan() {
+  python3 - "$@" <<'PY'
+import glob, json, os, re, sys
+
+test, paths = sys.argv[1], sys.argv[2:]
+files = []
+for p in paths:
+    found = [os.path.join(d, f) for d, _, fs in os.walk(p) for f in fs] if os.path.isdir(p) else [p]
+    if not found or not os.path.exists(p):
+        sys.exit(f'  nothing to read: {p}')
+    files += sorted(found)
+
+if test == 'commits':
+    bad = re.compile(r'never[ ]committed|git[-]ignored|deleted[ ]on[ ]approval|containing[ ].QA[.]md.')
+    def problems(line):
+        return bad.findall(line)
+else:
+    plugin = json.load(open('.claude-plugin/plugin.json', encoding='utf-8'))['name']
+    agents = [os.path.basename(a)[:-3] for a in glob.glob('agents/*.md')]
+    prefixed = re.compile(re.escape(plugin) + r':([A-Za-z0-9_-]+)')
+    alone = re.compile('`(' + '|'.join(map(re.escape, agents)) + ')`')
+    command = re.compile(r'''(?:^|[\s`'"(\[{])(/(?:grill-the-plan|planning|dictator))(?![\w/-])''')
+    def problems(line):
+        unknown = [f'{plugin}:{x}' for x in prefixed.findall(line)
+                   if not (os.path.isfile(f'{x}/SKILL.md') or x in agents)]
+        return unknown + alone.findall(line) + command.findall(line)
+
+count = 0
+for f in files:
+    with open(f, encoding='utf-8') as text:
+        for n, line in enumerate(text, 1):
+            for hit in problems(line):
+                print(f'  {f}:{n}: {hit}')
+                count += 1
+sys.exit(count != 0)
+PY
+}
+
+# check_text <name> <path>...: both text checks over the paths, folders recursively.
+check_text() {
+  local name=$1
+  shift
+  if text_scan commits "$@"; then ok "no commit claims: $name"; else bad "no commit claims: $name"; fi
+  if text_scan names "$@"; then ok "names resolve: $name"; else bad "names resolve: $name"; fi
+}
+
 check "manifest" manifest
 check "chief skills are gone" chief_gone
 check "plan folders are ignored" plans_ignored
 check "scripts have LF" scripts_lf
+check_text planning/reference planning/reference
 
 if [[ $fails != 0 ]]; then echo "$fails failed"; exit 1; fi
 echo "all passed"

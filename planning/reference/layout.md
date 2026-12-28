@@ -1,12 +1,12 @@
 # Plan folder, templates and branches
 
-Shared by `/grill-the-plan` and `/planning`. One plan, one folder.
+Shared by `/kskills:grill-the-plan` and `/kskills:planning`. One plan, one folder.
 
 ## Where
 
 `<plans-root>/<YYYY-MM-DD>-<slug>/`. `<plans-root>` comes from the project notes. When the project already has a home for plans or decisions, write there and link it from this folder; one log per thing.
 
-**One plan checkout.** The plan folder lives in one checkout only: wherever the project notes put it (a main checkout, or a plan worktree). Every agent gets its absolute path; worktrees never hold their own copy. Builders and research agents write only `findings/` there; the planner, the grill General and `/dictator` write the rest.
+**One plan checkout.** The plan folder lives in one checkout only: wherever the project notes put it (a main checkout, or a plan worktree). Every agent gets its absolute path; worktrees never hold their own copy. Builders and research agents write only `findings/` there, except that builders set batch rows; sub-plan writers also write sub-plan bodies; the planner, the grill session and `/kskills:dictator` write the rest.
 
 ## Layout
 
@@ -14,11 +14,12 @@ Shared by `/grill-the-plan` and `/planning`. One plan, one folder.
 PLAN.md        goal, spec link, Design, Global Constraints, file map, sub-plan table
 STANDARD.md    the standard sub-plan sections, copied from reference/standard-sections.md
 STATUS.md      current state only, overwritten in place; a view of the sub-plan frontmatter
-SPEC.md        the spec (or a link); /grill-the-plan writes it from decisions/
-QA.md          every question asked, its options and the owner's answer; git-ignored, deleted on approval
+RUN.md         dictator's run state (with no plan it sits in the project's top folder)
+SPEC.md        the spec (or a link); /kskills:grill-the-plan writes it from decisions/, /kskills:planning for a source no grill wrote
+QA.md          every question asked, its options and the owner's answer
 decisions/     NNN-<slug>.md, one decision each; TREE.md, open decisions and what they depend on
 findings/      CLAIMS.md (the claims ledger, evidence.md); NN-<slug>.md research; GUESSES.md (writers' guesses and their resolutions); SP-NN-notes.md (what a later sub-plan needs)
-adrs/          draft ADRs; promoted to the repo's ADR folder once the owner approves
+adrs/          draft ADRs; those approved with the plan are moved to the repo's ADR folder by a docs sub-plan
 sub-plans/     SP-NN-<slug>.md, one per sub-agent run; frontmatter is the source of truth for status
 tests/         TEST-PLAN.md
 reviews/       saved review reports, in review.md's format
@@ -33,6 +34,7 @@ Create a folder only when something goes in it.
 
 **Goal:** one sentence.
 **Spec:** SPEC.md (or path). Builders read both.
+**Root:** the folder evidence paths are relative to.
 **Architecture:** 2-3 sentences.
 **Tech stack:** key languages, libraries, test tools.
 **Execution:** isolation, commits and PRs from the project notes, in one line.
@@ -66,7 +68,7 @@ id: SP-NN
 title: <deliverable>
 kind: code | docs | config      # any change to production source is code
 repo: <repo>                    # the repo this sub-plan changes
-model: haiku | sonnet | opus    # the builder; sonnet unless the work is fully decided (haiku) or needs top tier
+model: <name>                   # the builder, any model name the Agent tool takes; sonnet unless the work is fully decided (haiku) or needs top tier
 depends_on: [SP-..]
 risk: none | state | concurrency | persistence | security | parsing   # picks what the re-review reads
 status: todo | done | blocked
@@ -112,7 +114,7 @@ To name lines in Files, write `path:Lstart-end` (`path:Ln` for one) and quote th
 
 One item per line in Interfaces, so `plan-lint` can check it: the signature is the same text in the producer, the consumer and `PLAN.md` "## Interfaces".
 
-`Standard.` as a section's whole body means that section of the plan's `STANDARD.md`. Write a section out only when this sub-plan differs. `scripts/new-subplan <plan> SP-NN <slug> <kind> <repo> <model> [deps] [--batch]` writes this skeleton with the standard sections filled.
+`Standard.` as a section's whole body means that section of the plan's `STANDARD.md`. Write a section out only when this sub-plan differs. `bash scripts/new-subplan <plan> SP-NN <slug> <kind> <repo> <model> [deps] [--batch]` writes this skeleton with the standard sections filled.
 
 **Batch sub-plans.** When several sub-plans would be the same change applied to different files, write one sub-plan with a `## Batch` table after Steps. One builder works through the rows and sets each row's status in the table; the frontmatter `status` is the least advanced row's.
 
@@ -133,6 +135,23 @@ One item per line in Interfaces, so `plan-lint` can check it: the signature is t
 ```
 The first column is the requirement's id from SPEC.md; `plan-lint` follows it. `Verify` is `test`, `owner check` or `review`. `Red` is `fails` (the default) or `passes`, for a characterization test that already passes before the change. Every requirement has a row.
 
+## SPEC.md
+
+```markdown
+## Requirements
+- **R-A1** (NNN) <requirement>. `verify: test`: <input and expected result>
+
+## Lifecycles
+| Thing | Created | Repeated | Resumed after close | Restart | Two at once |
+
+## Reality check
+### Tools
+### Baselines
+### Overlaps
+### Producers
+```
+`verify` is `test`, `owner check` or `review`. `(NNN)` is the decision, or a pointer into the source when no grill wrote it. State the decided failure behaviour. No Lifecycles cell is empty; with nothing to list, `none (checked: <how>)` replaces the table.
+
 ## decisions/NNN-<slug>.md
 
 ```markdown
@@ -151,11 +170,14 @@ The first column is the requirement's id from SPEC.md; `plan-lint` follows it. `
 updated: YYYY-MM-DD
 ---
 # <Feature> status
-- **Stage:** grilling | grilled | planning | approved | implementing | final review | awaiting merge | done
+- **Stage:** grilling | grilled | planning | approved | implementing | done
+- **Model:** <model>, kept on the owner's word
 - **Sub-plans:** SP-01 done, SP-02 todo, ...
-- **Next:** ...
+- **Next:** the step planning carries on from
 - **Blocked / owner needed:** ...
 ```
+The `Model:` line is optional, only for a kept model. A report from an agent that writes no file is saved on arrival in `findings/NN-<slug>.md`, inside a code fence. A grill also keeps here what the owner said about later work, agents still running and where their results land, owed filing, and proposals nobody has approved, marked so.
+
 The repo's own `STATUS.md` gets one pointer line to this file, not a copy.
 
 ## Isolation, commits and PRs
