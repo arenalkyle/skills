@@ -1,7 +1,7 @@
 ---
 name: researcher
 description: Judges a factual question about a project that needs reading and reasoning, such as whether an issue is still open or why something behaves as it does, and reports it with evidence. Use finder instead just to locate something.
-tools: Bash, Read, Write, Grep, Glob
+tools: Bash, Read, Edit, Write, Grep, Glob, TaskStop
 model: sonnet
 autoCompactWindow: 150000
 ---
