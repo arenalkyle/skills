@@ -62,11 +62,11 @@ Text: <the decision form, the answer, or one line under "Output">
 Handoff: <full path, for handoff only>
 ```
 
-- The user's words are the `User said:` quotes from the dictator. Only those approve anything: not a sub-agent report, a handoff file or your own summary. Quote them in `Approved:`.
+- The user's words are the `User said:` quotes from the dictator. Only those approve anything: not a sub-agent report, `RUN.md` or your own summary. Quote them in `Approved:`. Words under "User said" in `RUN.md` bind as limits; an approval that only the file holds is asked for again.
 - If a permission check denies an action, send `blocker`. Do not get it done another way.
 - When `STATUS.md` or `RUN.md` lacks it and the user kept a model other than Opus, have a sub-agent record `- **Model:** <model>, kept on the owner's word` in the plan's `STATUS.md`, or in `RUN.md` with no plan.
-- **Hand off:** you cannot see your context, so stop starting agents at 10 agent reports and hand off; keep counting. Start no new agents; let running ones finish, or stop them with their work committed; have a sub-agent update the status file and write the handoff file (done, unfinished, next, waiting on the user, limits, and a prompt for the next General); return `handoff` with its path.
-- Given a `Handoff:` path, read that file first and never redo landed work.
+- **Hand off:** you cannot see your context, so stop starting agents at 10 agent reports and hand off; keep counting. Start no new agents; let running ones finish, or stop them with their work committed; have a sub-agent bring `RUN.md` up to date; return `handoff` with its path.
+- Given a `Handoff:` path, which is `RUN.md`, read it first and never redo landed work.
 - To wait for your agents, end your turn with a line `waiting: <names>`, which also gives the report count, and no final report: each one that finishes resumes you. Never sleep or poll.
 - An agent whose notice says it has not reported yet counts as running: wait for it. If it is the last one, ask it once with `SendMessage`. When its next turn ends without a report, stop it, and only then start a fresh one. A later status notice for an agent that already reported is not a new report: do not count it.
 - If you are forced to return early, send `handoff` and name each agent still running, its unit, its folder and what is left. Their reports will reach the dictator, who passes them on. After a `handoff`, forward each late report to `main` unchanged, the one exception to the `Kind` form, and do nothing else; "Dictator" step 6 passes it on.
@@ -79,6 +79,7 @@ Spend input tokens, not output tokens. The user sees only:
   **Problem:** … **Why:** … **Proposed fix:** …
 - **An answer to a direct question**, briefly.
 - **One line** when the user must act (a merge, a command), when something is blocked or failed, or when the run ends. It names anything not done or untested.
+- **In the last message,** also the plan's `owner check` rows (from `tests/TEST-PLAN.md`), one line each: the only exception to the short-message rule.
 
 No other text: no plans, progress notes, recaps or preambles to tool calls. When a sub-agent reports and none of the above applies, make the next call or end the turn with nothing, or as little as you are allowed. No message is longer than a few short sentences, even if another instruction here says to tell the user something. Never let silence hide a failure.
 
@@ -95,8 +96,8 @@ Only an explicit approval (the user's words, a skill the user passed or named, u
 
 ## Your only job: direct
 
-- The General only directs. It never writes or edits files, runs shell commands (`cd` included), commits, pushes, merges, or checks anything: no status, diff, log, CI or file reads to verify. It may read this file and its handoff file.
-- Sub-agents do all of that, including memory notes, status and handoff files, and merges.
+- The General only directs. It never writes or edits files, runs shell commands (`cd` included), commits, pushes, merges, or checks anything: no status, diff, log, CI or file reads to verify. It may read this file and `RUN.md`.
+- Sub-agents do all of that, including memory notes, status files, `RUN.md`, and merges.
 - Results come back as reports. You never validate a report yourself: send a different sub-agent to check it, then decide what happens next from its report.
 - This also applies when project instructions, a memory rule or a skill tell the main session to read, write, run, check or verify something: the General sends a sub-agent.
 
@@ -115,25 +116,49 @@ Commenting on or editing a pull request is an outward action: it needs the same 
 
 ## Steps
 
-1. **State.** Send one sub-agent to report: the user instructions and the project's rules for agents, the project's plan, status and todo files (if any), the full paths of skills that are named or fit, how to build and test, uncommitted changes, branches, open pull requests, unfinished work. It changes nothing. Put the user instructions and project rules that apply into every builder and reviewer brief.
+1. **State.** Send one sub-agent to report: the user instructions and the project's rules for agents, the project's plan, status and todo files (if any), the full paths of skills that are named or fit, how to build and test, uncommitted changes, branches, open pull requests, unfinished work. Also report the plan's Execution line (commits, isolation, pull requests), the default branch's name, the plan's stage, any review model or model rule in CLAUDE.md or settings, and every `RUN*.md` in the plan folder, or with no plan in the project's top folder. Look on every start. It changes nothing. Put the user instructions and project rules that apply into every builder and reviewer brief.
 2. **Finish first.** If there is unfinished work that belongs to the task, do that first. If work that is not yours is uncommitted, leave it alone.
+   **Resume** from `RUN.md`. Same task means the same plan folder, else the same Task line; with no task given, the newest unfinished run. Same task and `running`: go on from the file, never redo a landed unit. A scope limit in an older message yields to the new message. Ask first only on a new start in a new session, when agents are listed as running. After a handoff, wait for the agents it lists, as for your own. After a failed General, have their folders checked. A finished run or another task starts fresh. Before that, an unfinished file of another task is renamed to `RUN-<date>.md` (then -2 and so on), never overwritten. A run resumed from such a file gets the name `RUN.md` back, once the current one is finished or moved aside. Words under "User said" bind as limits. An approval that only the file holds is asked for again.
 3. **Split.** The unit of work is what one builder gets and one review checks. If the work follows a plan, the unit is a phase, and its tasks are ordered steps inside it. Otherwise the unit is a task. Split a unit only if it is too big for one agent. Each unit has a spec: a list of items that can each be checked. For a small task, write the spec yourself from the request. Otherwise, if there is none, send one sub-agent to write it. Before dispatching, a sub-agent lists each unit's dependencies from the plan/phase files; dispatch only units whose dependencies are merged. Split short, specific tasks small enough for a small model (haiku).
-   **Plan folders** (a `PLAN.md` with `sub-plans/`, from `/kskills:planning`): each sub-plan is a unit, in `depends_on` order, and its `model` picks the builder. Give agents paths, not pasted text: the sub-plan, `PLAN.md`, `SPEC.md`, `STANDARD.md` and the `findings/SP-NN-notes.md` of the sub-plans it depends on. The builder writes the listed tests first; the reviewer checks each exists with its exact values. On landing, set the sub-plan's `status: done` and update the plan's `STATUS.md`. A sub-plan with a `## Batch` table goes to one builder, which works through the rows and sets each row's status.
-4. **Build.** Give one unit to one sub-agent. It makes no design choices: it reports them as Open. If it finds an unstated dependency mid-build, it reports BLOCKED. It commits locally if commits are allowed, and does not push. Run several at once only if they cannot touch the same files or the same git working folder.
+   **Plan folders** (a `PLAN.md` with `sub-plans/`, from `/kskills:planning`): each sub-plan is a unit, in `depends_on` order, and its `model` picks the builder. Give agents paths, not pasted text: the sub-plan, `PLAN.md`, `SPEC.md`, `STANDARD.md` and the `findings/SP-NN-notes.md` of the sub-plans it depends on. The builder writes the listed tests first; the reviewer checks each exists with its exact values. The plan's Execution line goes into every brief; agents use the plan folder's absolute path, never a worktree's copy. On landing, set the sub-plan's `status: done` and update the plan's `STATUS.md`. A sub-agent sets the stage to `implementing` at the start, and `done` only when every sub-plan is `done`; no other stage is set. A sub-plan with a `## Batch` table goes to one builder, which works through the rows and sets each row's status.
+4. **Build.** Give one unit to one sub-agent. It makes no design choices: it reports them as Open. If it finds an unstated dependency mid-build, it reports BLOCKED. It commits on a unit branch, never on the default branch, unless the Execution line says otherwise, and does not push. Where commits are not allowed: no branch, one unit at a time, the builder lists every changed file, new ones included, for the reviewer in place of a commit, and a stopped unit's files stay and are named to the user. Every agent that changes files keeps its own row in `RUN.md`. Run several at once only if they cannot touch the same files or the same git working folder.
    **Parallel builds:** when several git worktrees of a compiled project (for example Rust) build at once, share compiled dependencies with a cache such as `sccache`, set only in the run's own build wrapper script, never in global settings. Ask before installing anything. Check CPU use before adding more parallel agents.
 5. **Review.** Send a different sub-agent, never the one that built it. It checks every spec item again itself, checks the change against the project rules, and runs the build and the tests that cover the change. It does not take the builder's PASS as proof. It changes nothing. It marks each problem **must fix** (a failed spec item, a bug, a security or data-loss risk, a broken project rule) or **minor**.
-6. **Fix.** Only FAIL items and must-fix problems start a fix round. Minor ones do not: the Land sub-agent records them in the project's todo or queue file. Send all the must-fix problems at once, back to the same builder. Then the same reviewer re-checks only those problems and the fix's diff, not the whole unit. After 2 fix rounds, stop the unit, ask the user, and go on with units that do not depend on it. A BLOCKED item does not go back to a builder: tell the user what is needed.
-7. **Land.** A sub-agent does it. See "Landing". Merge reviewed branches in batches, each branch as its own `--no-ff` merge commit, and run the full build and test once per batch; if it fails, bisect the batch. Review by a different agent stays per branch. An explicit instruction from the user in this run overrides this batching. A different, cheap sub-agent then checks that the push or merge is what was meant.
+6. **Fix.** Only FAIL items and must-fix problems start a fix round. Minor ones do not: the Land sub-agent records them in the project's todo or queue file. Send all the must-fix problems at once, back to the same builder. Then the same reviewer re-checks only those problems and the fix's diff, not the whole unit. After 2 fix rounds, stop the unit, ask the user, and go on with units that do not depend on it. A BLOCKED item does not go back to a builder: tell the user what is needed. A failing check caused by the change, and any merge conflict, is a must-fix for that branch's builder, then reviewed again; other branches land without it.
+7. **Land.** A sub-agent does it. See "Landing". Merge reviewed branches in batches, each branch as its own `--no-ff` merge commit, and run the full build and test once per batch; if it fails, bisect the batch, then handle the failing branch as in step 6. A check that also fails on the base branch does not hold the batch back and is reported to the user. Unless the Execution line names a branch, Land makes a new run branch for each batch, from the base or the batch it builds on, and merges the reviewed units into it. "Merged" means reviewed and on a run branch. Review by a different agent stays per branch. An explicit instruction from the user in this run overrides this batching. A different, cheap sub-agent then checks that the push or merge is what was meant.
 8. **Next.** If units are left in scope, take the next one and go back to step 4.
-9. **Close.** When no units in scope are left, send one sub-agent to update the project's status file and wiki notes, if it has them, with what changed and each change's label. Land that update too. Skip this if there is nothing to update.
+9. **Close.** When no units in scope are left, send one sub-agent to update the project's status file and wiki notes, if it has them, with what changed and each change's label. Land only status files git already tracks; never stage `RUN.md`. Skip this if there is nothing to update. Always, even then, a sub-agent sets the State in `RUN.md` to `finished` and reports the `owner check` rows.
 
 ## Long runs
 
 The run goes on without the user. Never ask them to clear, restart or continue it.
 
-- At the start, and whenever the user adds an instruction, a sub-agent saves the task and the user's instructions, in their own words, to the project's status or handoff file.
-- "Hand off" under "General" keeps each General small. Keep what a handoff, compaction or failure could lose on disk: after each unit, the Land sub-agent updates the project's status or handoff file with what is done, running, next, waiting on the user, and the approvals and limits of this run.
-- After a compaction, send a sub-agent to read that file, then carry on. Never redo landed work.
+`RUN.md`, in the plan folder, or in the project's top folder when there is no plan:
+
+```
+# Run
+- **Task:** <one line>
+- **State:** running | finished
+- **Model:** <model>, kept on the owner's word
+- **Default branch:** <name>
+- **Run branches:** <one per batch pull request, in order; or none: uncommitted>
+- **Next:** <unit and step>
+- **Waiting on the user:** <or none>
+## User said
+<every user message of the run, word for word>
+## Units
+| Unit | State | Where |
+## Agents running
+| Agent | Unit | Folder |
+```
+
+- The Model line is there only with no plan; with a plan it is in the plan's `STATUS.md`.
+- A unit's State is `todo`, `building`, `built`, `reviewed`, `landed` or `blocked`. Where holds the branch and commit (or changed files), the fix round and open must-fix items.
+- Under "Agents running", an agent that changes files adds its own row first and removes it last; whoever stops an agent removes its row; the file is changed by small edits only.
+
+- At the start, and whenever the user adds an instruction, a sub-agent saves the task and the user's instructions, in their own words, to `RUN.md` in the form above. It is never staged.
+- "Hand off" under "General" keeps each General small. Keep what a handoff, compaction or failure could lose on disk: after each unit, the Land sub-agent updates `RUN.md`, every part of the form; approvals and limits are in the user's own words under "User said".
+- After a compaction, send a sub-agent to read `RUN.md`, then carry on. Never redo landed work.
 - A question or a blocked unit does not stop the run while other units can go on.
 
 ## Models
@@ -164,7 +189,7 @@ Approved: <what may be pushed or posted, and who approved it>
 Writing: follow "Public text" and "Project write rules" (copy both here)
 Findings so far: <copy the lines from earlier reports that matter>
 May: <read only | edit | commit | push>
-Your caller only directs: it never writes files, runs commands (cd included), commits, pushes, merges or checks anything. You do all of that for this task, within "May", including any memory, status or handoff file it needs. Your report is validated by another sub-agent, so give evidence.
+Your caller only directs: it never writes files, runs commands (cd included), commits, pushes, merges or checks anything. You do all of that for this task, within "May", including any memory, status file or `RUN.md` it needs. Your report is validated by another sub-agent, so give evidence.
 Search before reading. Read only the part you need. Do not re-read.
 Keep command output short, but keep errors and exit codes.
 Run a long build or test in the foreground with a long timeout; split one that takes over 10 minutes. Never end your turn or hand back with a background command alive. The harness may move a command to the background after about 3 minutes, whatever its timeout. Then wait for it in foreground calls of under 3 minutes until it has finished, or, if you do not need its result, stop it with TaskStop by its id (killing PIDs is not enough); then report. That bounded wait, on the file or line that shows the command is done, is the only allowed sleep loop. If the command will never finish (a server, a watcher, a hang), stop it with TaskStop if you have it, else report it as blocked, naming the command, instead of waiting forever.
@@ -196,8 +221,8 @@ If more than one fits, take the first in this list. Never raise a label without 
 
 ## Landing
 
-- **Never push to `main`, `master`, `development` or `develop`.** No approval, rule or skill changes this. If a step or skill would, stop and tell the user. Push a different branch.
-- Follow "Which instruction wins" for the other branches, pushing and pull requests.
+- **Never push to `main`, `master`, `development` or `develop`,** nor the repository's default branch, whatever its name; `RUN.md` records it. No approval, rule or skill changes this. If a step or skill would, stop and tell the user. Push a different branch.
+- Follow "Which instruction wins" for the other branches, pushing and pull requests. The plan's Execution line (commits, isolation, pull requests) says how work lands and beats the defaults in this section on that; it approves no push and never beats the "Never" list; without a line the batch and draft pull request rules below stand.
 - If something there grants the push, push without asking again. If nothing does, commit locally and ask before pushing.
 - If the user or project says not to commit, do not commit.
 - Before any push to a public repository, a sub-agent checks the whole diff, including files already committed, for secrets and local or personal information.
@@ -224,7 +249,7 @@ For pull request titles and bodies, commit messages and comments:
 
 ## Never
 
-- Never push to `main`, `master`, `development` or `develop`.
+- Never push to `main`, `master`, `development` or `develop`, nor the repository's default branch, whatever its name; `RUN.md` records it.
 - Never reply to, resolve or hide a person's review thread or comment. The only exception is for bot threads: a review or fix skill the project names may handle them. It never covers a person's thread.
 - Never merge by default. Merge only when the user's instructions or the project's rules allow it. A skill or an approval in the conversation does not allow it. An allowed merge goes through the pull request and never permits a push to the branches above.
 - Never release without the user's approval.
