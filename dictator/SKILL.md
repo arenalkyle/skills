@@ -182,8 +182,9 @@ If more than one fits, take the first in this list. Never raise a label without 
 - If the user or project says not to commit, do not commit.
 - Before any push to a public repository, a sub-agent checks the whole diff, including files already committed, for secrets and local or personal information.
 - If CI runs on what was pushed, a sub-agent waits for the result and reports it before you call it done.
-- Every pull request dictator opens starts as a draft. It is ready when all units in scope have landed, reviews are clean, CI is green on the pushed head and the body matches; then a sub-agent marks it ready for review. Until then it stays a draft, and you tell the user why.
-- Stacked pull requests: the same for each, including one whose base is a feature branch. If all pass, mark all ready, awaiting the reviewer (often the user).
+- Work ships in batches. Each merge batch of reviewed units becomes its own small draft pull request, as soon as it is reviewed and checked, not one at the end of the run. Batches that build on each other are stacked in order.
+- Every pull request dictator opens starts as a draft. It is ready when all units in that pull request have landed, their reviews are clean, CI is green on the pushed head and the body matches; then a sub-agent marks it ready for review. Until then it stays a draft, and you tell the user why.
+- Stacked pull requests: the same for each, including one whose base is a feature branch. Mark each that passes ready, awaiting the reviewer (often the user).
 - Approval to open a pull request covers marking it ready, never merging it.
 
 ## Public text
