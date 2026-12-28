@@ -123,7 +123,7 @@ check "plan folders are ignored" plans_ignored
 check "scripts have LF" scripts_lf
 check "no model in frontmatter" no_model_key
 check "models line" models_line
-check_text "skill text" planning/reference grill-the-plan planning dictator
+check_text "skill text" planning/reference grill-the-plan planning dictator README.md
 
 if [[ $fails != 0 ]]; then echo "$fails failed"; exit 1; fi
 echo "all passed"
