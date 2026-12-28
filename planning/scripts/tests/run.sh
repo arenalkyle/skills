@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for new-subplan, plan-lint's sub-plan, spec and findings checks, and overlaps. Run: tests/run.sh
+# Tests for new-subplan, plan-lint's sub-plan, spec and findings checks, overlaps and context-report. Run: tests/run.sh
 set -uo pipefail
 S="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REF="$S/../reference"
@@ -548,5 +548,74 @@ fresh; expect "run file is the user's words" 0 "" run_file
 
 # --- overlaps ---
 expect "overlaps lists unfinished plan" 0 '2026-01-01-demo · grilled' "$S/overlaps" "$T/plans"
+
+missing_folder() {
+  local out code
+  out=$(cd "$T" && "$S/overlaps" ./no-such-dir 2>&1); code=$?
+  [[ $code == 2 ]] && grep -q 'no such folder' <<<"$out" || { echo "exit $code: $out"; return 1; }
+}
+expect "missing plans folder fails" 0 "" missing_folder
+
+mkdir -p "$T/stub"
+printf '#!/usr/bin/env bash\necho "#1 foo(bar) [x]"\n' >"$T/stub/gh"; chmod +x "$T/stub/gh"
+expect "keyword is literal" 0 '#1 foo\(bar\)' env PATH="$T/stub:$PATH" "$S/overlaps" "$T/plans" "$T" -- 'foo('
+
+done_plan() {
+  local out stage
+  for stage in done implementing; do
+    mkdir -p "$T/stages/2026-01-01-$stage"
+    printf -- '- **Stage:** %s\n' "$stage" >"$T/stages/2026-01-01-$stage/STATUS.md"
+  done
+  out=$("$S/overlaps" "$T/stages" 2>&1) || { echo "$out"; return 1; }
+  grep -q '2026-01-01-implementing' <<<"$out" && ! grep -q '2026-01-01-done' <<<"$out" || { echo "$out"; return 1; }
+}
+expect "done plan is not listed" 0 "" done_plan
+
+# --- context-report ---
+zero='{"type":"assistant","message":{"id":"a","usage":{"input_tokens":0}}}'
+call='{"type":"assistant","message":{"id":"b","usage":{"input_tokens":10,"cache_read_input_tokens":20,"cache_creation_input_tokens":30}}}'
+printf '%s\n' "$zero" >"$T/zero.jsonl"
+printf '%s\n' "$zero" "$call" >"$T/passing.jsonl"
+zero_usage() {
+  local out code
+  out=$(python3 "$S/context-report" "$T/zero.jsonl" 2>&1); code=$?
+  [[ $code == 1 ]] && grep -q 'no assistant calls with usage' <<<"$out" && ! grep -q Traceback <<<"$out" || { echo "exit $code: $out"; return 1; }
+  out=$(python3 "$S/context-report" "$T/passing.jsonl" 2>&1); code=$?
+  [[ $code == 0 ]] && ! grep -q Traceback <<<"$out" || { echo "exit $code: $out"; return 1; }
+}
+expect "zero usage does not crash" 0 "" zero_usage
+expect "report prints to an ASCII pipe" 0 "" env PYTHONIOENCODING=ascii bash -c 'python3 "$1" "$2"' _ "$S/context-report" "$T/passing.jsonl"
+
+turn() { # message id, input, cache read, cache creation, output, Bash command ("" for a text block)
+  local block='{"type":"text","text":"ok"}'
+  [[ -z $6 ]] || block='{"type":"tool_use","id":"t-'$1'","name":"Bash","input":{"command":"'$6'"}}'
+  printf '{"type":"assistant","message":{"id":"%s","usage":{"input_tokens":%s,"cache_read_input_tokens":%s,"cache_creation_input_tokens":%s,"output_tokens":%s},"content":[%s]}}\n' "$1" "$2" "$3" "$4" "$5" "$block"
+}
+now_is() { # config folder, expected output
+  local out code
+  out=$(CLAUDE_CONFIG_DIR="$1" python3 "$S/context-report" --now word-1 2>&1); code=$?
+  out=${out//$'\r'/}
+  [[ $code == 0 && $out == "$2" ]] || { echo "exit $code, wanted $2: ${out:0:200}"; return 1; }
+}
+
+mkdir -p "$T/now-sum/projects/p"
+turn a 10 20 30 99 'probe word-1' >"$T/now-sum/projects/p/s.jsonl"
+expect "now: sums usage" 0 "" now_is "$T/now-sum" 60
+
+mkdir -p "$T/now-last/projects/p" "$T/now-old/projects/p"
+{ turn a 10 20 30 9 'probe word-1'; turn b 25 25 25 9 ''; } >"$T/now-last/projects/p/s.jsonl"
+{ turn a 10 20 30 9 'probe word-1'; turn b 25 25 25 9 'other'; } >"$T/now-old/projects/p/s.jsonl"
+now_latest() { now_is "$T/now-last" 75 && now_is "$T/now-old" unknown; }
+expect "now: latest usage, latest command" 0 "" now_latest
+
+mkdir -p "$T/now-agent/projects/p/s/subagents"
+turn a 10 20 30 9 'probe word-1' >"$T/now-agent/projects/p/s/subagents/agent-x.jsonl"
+turn b 100 200 300 9 'other' >"$T/now-agent/projects/p/s.jsonl"
+expect "now: finds the agent" 0 "" now_is "$T/now-agent" 60
+
+mkdir -p "$T/now-empty/projects" "$T/now-text/projects/p" "$T/now-bare"
+echo 'not json word-1' >"$T/now-text/projects/p/s.jsonl"
+now_unknown() { now_is "$T/now-empty" unknown && now_is "$T/now-text" unknown && now_is "$T/now-bare" unknown; }
+expect "now: unknown" 0 "" now_unknown
 
 echo; (( fails == 0 )) && echo "all passed" || { echo "$fails failed"; exit 1; }

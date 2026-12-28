@@ -2,28 +2,74 @@
 """Where a Claude Code session's context went, from its transcript (.jsonl).
 
   context-report <session.jsonl> [--top N]
+  context-report --now <word>
+
+--now prints the context size, in tokens, of the agent whose latest shell command
+holds <word>, or "unknown". It always exits 0.
 
 Thinking text is not stored in transcripts. It is estimated as output tokens minus
 visible output (text and tool inputs, at ~4 characters a token). Thinking stays in
 context: the call after a large thinking step grows by about its output tokens.
 Visible output and tool results are character counts divided by 4: estimates.
 """
-import json, sys, collections
+import glob, json, os, sys, collections
+
+TAIL = 2 * 1024 * 1024
+
+def context_size(u):
+    return u.get('input_tokens', 0) + u.get('cache_read_input_tokens', 0) + u.get('cache_creation_input_tokens', 0)
+
+def messages(path):
+    """Assistant messages in the end of a transcript, oldest first, blocks grouped by message id."""
+    with open(path, 'rb') as f:
+        f.seek(max(os.fstat(f.fileno()).st_size - TAIL, 0))
+        lines = f.read().split(b'\n')
+    found = {}
+    for i, line in enumerate(lines):
+        try:
+            r = json.loads(line.decode('utf-8', 'replace'))
+            if r.get('type') != 'assistant': continue
+            m = r['message']
+            msg = found.setdefault(m.get('id') or i, {'commands': [], 'size': 0})
+            msg['size'] = context_size(m.get('usage') or {}) or msg['size']
+            for b in m.get('content') or []:
+                if isinstance(b, dict) and b.get('type') == 'tool_use' and b.get('name') in ('Bash', 'PowerShell'):
+                    msg['commands'].append(str(b['input'].get('command', '')))
+        except (ValueError, TypeError, KeyError, AttributeError): continue
+    return list(found.values())
+
+def present_size(word):
+    base = os.environ.get('CLAUDE_CONFIG_DIR') or os.path.expanduser('~/.claude')
+    paths = glob.glob(os.path.join(glob.escape(base), 'projects', '**', '*.jsonl'), recursive=True)
+    for path in sorted(paths, key=os.path.getmtime, reverse=True)[:20]:
+        msgs = messages(path)
+        shell = next((m['commands'] for m in reversed(msgs) if m['commands']), [])
+        if any(word in c for c in shell):
+            return next((m['size'] for m in reversed(msgs) if m['size']), None)
+    return None
+
+def now(word):
+    try: size = present_size(word) if word else None
+    except Exception: size = None  # any unreadable state is "unknown"
+    print(size or 'unknown')
 
 def main():
     if len(sys.argv) < 2: sys.exit(__doc__)
+    if sys.argv[1] == '--now': return now(sys.argv[2] if len(sys.argv) > 2 else '')
+    sys.stdout.reconfigure(encoding='utf-8')
     top = int(sys.argv[sys.argv.index('--top') + 1]) if '--top' in sys.argv else 8
     calls, order, visible = {}, [], collections.Counter()
     out = collections.Counter(); uses = {}; results = collections.Counter(); biggest = []
-    for i, line in enumerate(open(sys.argv[1]), 1):
+    for i, line in enumerate(open(sys.argv[1], encoding='utf-8', errors='replace'), 1):
         try: r = json.loads(line)
         except ValueError: continue
         m = r.get('message') or {}; c = m.get('content')
         if r.get('type') == 'assistant':
             mid = m.get('id'); u = m.get('usage') or {}
-            if mid not in calls: order.append(mid)
-            ctx = u.get('input_tokens', 0) + u.get('cache_read_input_tokens', 0) + u.get('cache_creation_input_tokens', 0)
-            calls[mid] = (i, ctx, u.get('output_tokens', 0))
+            ctx = context_size(u)
+            if ctx:  # a call with no usage is not counted
+                if mid not in calls: order.append(mid)
+                calls[mid] = (i, ctx, u.get('output_tokens', 0))
             for b in c if isinstance(c, list) else []:
                 if b.get('type') == 'text':
                     n = len(b['text']); visible[mid] += n; out['text'] += n

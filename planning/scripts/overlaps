@@ -7,6 +7,7 @@ set -uo pipefail
 root=$1; shift
 repos=(); keys=()
 while (( $# )); do [[ $1 == -- ]] && { shift; keys=("$@"); break; }; repos+=("$1"); shift; done
+[[ -d $root ]] || { echo "no such folder: $root" >&2; exit 2; }
 
 echo "## Unfinished plans under $root"
 found=0
@@ -19,12 +20,18 @@ done < <(find "$root" -mindepth 2 -maxdepth 2 -name STATUS.md 2>/dev/null | sort
 
 (( ${#repos[@]} )) || exit 0
 command -v gh >/dev/null || { echo "gh not installed: open PRs not listed"; exit 0; }
-re=$(IFS='|'; echo "${keys[*]:-}")
+lower() { tr '[:upper:]' '[:lower:]'; }
+pats=()
+if (( ${#keys[@]} )); then for k in "${keys[@]}"; do pats+=(-e "$(lower <<<"$k")"); done; fi
 echo; echo "## Open PRs"
 for r in "${repos[@]}"; do
   out=$(cd "$r" && gh pr list --state open --limit 100 --json number,title,headRefName \
         --jq '.[] | "#\(.number) \(.title) [\(.headRefName)]"' 2>&1) || { echo "- $(basename "$r"): gh failed: ${out:0:120}"; continue; }
-  [[ -n $re ]] && out=$(grep -iE "$re" <<<"$out" || true)
+  if (( ${#pats[@]} )); then
+    # Not grep -i with -F: that pair aborts in Git Bash. Match lower-cased text, keep the original lines.
+    nums=$(lower <<<"$out" | grep -nF "${pats[@]}" | cut -d: -f1 | tr '\n' ' ')
+    out=$(awk -v n="$nums" 'BEGIN { split(n, a, " "); for (i in a) keep[a[i]] } NR in keep' <<<"$out")
+  fi
   [[ -z $out ]] && continue
   echo "### $(basename "$r")"; sed 's/^/- /' <<<"$out"
 done
