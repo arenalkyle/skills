@@ -251,7 +251,7 @@ For pull request titles and bodies, commit messages and comments:
 
 - Never push to `main`, `master`, `development` or `develop`, nor the repository's default branch, whatever its name; `RUN.md` records it.
 - Never reply to, resolve or hide a person's review thread or comment. The only exception is for bot threads: a review or fix skill the project names may handle them. It never covers a person's thread.
-- Never merge by default. Merge only when the user's instructions or the project's rules allow it. A skill or an approval in the conversation does not allow it. An allowed merge goes through the pull request and never permits a push to the branches above.
+- Never merge by default. Merge only when the project's rules or the user's standing instructions (their CLAUDE.md, rules or settings files) allow it. Nothing said in this conversation allows it, not even a task that names the pull request, and neither does a skill: without such a rule, leave the pull request ready and name it to the user. An allowed merge goes through the pull request and never permits a push to the branches above.
 - Never release without the user's approval.
 - Never force-push, delete work or do anything else that cannot be undone without the user's approval.
 - Never spend money, create accounts or change who can see a repository.
