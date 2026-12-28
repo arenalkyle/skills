@@ -7,6 +7,20 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fails=0
 ok()   { echo "ok   $1"; }
 bad()  { echo "FAIL $1"; fails=$((fails+1)); }
+if ! python3 -c '' >/dev/null 2>&1; then
+  python3() { python "$@"; }
+  export -f python3
+fi
+sub() { # file, python regex (multiline), replacement: rewrite the file in place
+  python3 - "$@" <<'PY'
+import re, sys
+path, pattern, repl = sys.argv[1:]
+with open(path, encoding='utf-8') as f:
+    text = f.read()
+with open(path, 'w', encoding='utf-8', newline='\n') as f:
+    f.write(re.sub(pattern, repl, text, flags=re.M))
+PY
+}
 expect() { # name, expected exit (0|nonzero), grep pattern or "", command...
   local name=$1 want=$2 pat=$3; shift 3
   local out code; out=$("$@" 2>&1); code=$?
@@ -48,13 +62,13 @@ mv "$T/std.md" "$P/STANDARD.md"
 "$S/new-subplan" "$P" SP-02 docs-batch docs app haiku SP-01 --batch >/dev/null
 fill "$P"/sub-plans/SP-02-docs-batch.md
 expect "one-row batch fails" 1 'S414' python3 "$S/plan-lint" "$P" "$T"
-sed -i 's/^| 1 | `path`, `path` | todo |$/| 1 | `a.md` | todo |\n| 2 | `b.md`, `c.md` | todo |/' "$P"/sub-plans/SP-02-docs-batch.md
+sub "$P"/sub-plans/SP-02-docs-batch.md '^\| 1 \| `path`, `path` \| todo \|$' '| 1 | `a.md` | todo |\n| 2 | `b.md`, `c.md` | todo |'
 expect "two-row batch passes" 0 '0 error' python3 "$S/plan-lint" "$P" "$T"
 
 # reality check
 printf '# Spec\n' >"$P/SPEC.md"
 expect "planning stage: missing reality check warns" 0 'R700' python3 "$S/plan-lint" "$P" "$T"
-sed -i 's/Stage:\*\* planning/Stage:** grilled/' "$P/STATUS.md"
+sub "$P/STATUS.md" 'Stage:\*\* planning' 'Stage:** grilled'
 expect "grilled stage: missing reality check fails" 1 'R700' python3 "$S/plan-lint" "$P" "$T"
 printf '# Spec\n## Reality check\n### Tools\n- `x` on main\n### Baselines\nnone: checked\n' >"$P/SPEC.md"
 expect "empty Overlaps fails" 1 'R701.*Overlaps' python3 "$S/plan-lint" "$P" "$T"
@@ -110,10 +124,10 @@ printf '| R-A1 | review | - | - | SP-01 |\n' >>"$H/tests/TEST-PLAN.md"
 expect "covered requirement passes" 0 '0 error' lint
 printf '| SP | Guess | Resolution |\n|---|---|---|\n| SP-01 | uses u32 | |\n' >"$H/findings/GUESSES.md"
 expect "unresolved guess fails" 1 'C608' lint
-sed -i 's/| uses u32 | |/| uses u32 | fixed in PLAN.md |/' "$H/findings/GUESSES.md"
+sub "$H/findings/GUESSES.md" '\| uses u32 \| \|' '| uses u32 | fixed in PLAN.md |'
 printf '### Q1 · Which?\na) x\nb) y\n\n### Q2 · Why?\n**Answer:** see line 5\n' >"$H/QA.md"
 expect "unanswered question fails" 1 'C609' lint
-sed -i 's/^b) y$/b) y\n**Answer:** a/' "$H/QA.md"
+sub "$H/QA.md" '^b\) y$' 'b) y\n**Answer:** a'
 expect "answered QA passes, prose not linted as evidence" 0 '0 error' lint
 printf '### Q1 · Which?\n**Answer:**\n"a"\n' >"$H/QA.md"
 expect "answer on the next line passes" 0 '0 error' lint
@@ -134,7 +148,7 @@ expect "names in a Files note are not files" 0 "" quiet
 sp SP-02 '' '- Produces: `b()`' 'src/two.rs`,\n  `src/one.rs'
 expect "wrapped Modify line is counted" 0 'C606.*src/one.rs' lint
 sp SP-02 '' '- Produces: `b()`' src/two.rs
-sed -i '/^## Tests/a - one test\n  - a1\n  - a2\n  - a3\n  - a4\n  - a5\n  - a6\n  - a7\n  - a8' "$H/sub-plans/SP-02-x.md"
+sub "$H/sub-plans/SP-02-x.md" '^(## Tests.*)$' '\1\n- one test\n  - a1\n  - a2\n  - a3\n  - a4\n  - a5\n  - a6\n  - a7\n  - a8'
 expect "nested test bullets are not tests" 0 "" quiet
 mkdir -p "$W/app/src"; printf 'fn inrepo() {}\n' >"$W/app/src/b.rs"
 WA=$(cygpath -m "$W" 2>/dev/null || echo "$W")
@@ -228,12 +242,12 @@ expect "Go method resolves to its name" 1 'C603.*Gone' lint
 # --- shared files and size ---
 sp SP-01 '' '- Produces: `a()`' src/lib.rs
 sp SP-02 '' '- Produces: `b()`' src/lib.rs
-sed -i 's/^repo: app$/repo: other/' "$H/sub-plans/SP-02-x.md"
+sub "$H/sub-plans/SP-02-x.md" '^repo: app$' 'repo: other'
 without "same path in two repos is two files" C606
 sp SP-02 '' '- Produces: `b()`' 'src/lib.rs:1-5,9-12'
 passes "line ranges after a path are ignored" 'C606.*src/lib.rs'
 sp SP-02 '' '- Produces: `b()`' src/two.rs
-sed -i '/^## Tests/a * t1\n* t2\n* t3\n* t4\n* t5\n* t6\n* t7\n* t8\n* t9' "$H/sub-plans/SP-02-x.md"
+sub "$H/sub-plans/SP-02-x.md" '^(## Tests.*)$' '\1\n* t1\n* t2\n* t3\n* t4\n* t5\n* t6\n* t7\n* t8\n* t9'
 passes "nine test bullets warn" 'C607.*9 tests'
 printf '## Batch\n| Row | Files | Status |\n|---|---|---|\n| 1 | `a` | todo |\n| 2 | `b` | todo |\n' >>"$H/sub-plans/SP-02-x.md"
 without "a batch sub-plan has no size limit" C607
@@ -321,7 +335,7 @@ rm "$H/SPEC.md" "$H/tests/TEST-PLAN.md"
 # --- tests written as a table ---
 tests_are() { # Tests section body
   sp SP-02 '' '- Produces: `b()`' src/two.rs
-  sed -i "/^## Tests/{n;s/.*/$1/}" "$H/sub-plans/SP-02-x.md"
+  sub "$H/sub-plans/SP-02-x.md" '^(## Tests.*\n).*' "\\1$1"
 }
 rows=$(printf '| t%s | 1 |\\n' 1 2 3 4 5 6 7 8 9)
 tests_are "| Test name | Asserts |\\n|---|---|\\n$rows"

@@ -6,7 +6,6 @@ Personal Claude Code skills, used in every project.
 |---|---|
 | `/grill-the-plan` | Grills a new idea or an existing plan in rounds until every requirement is testable, then verifies every fact it rests on with quoted evidence (Haiku verifiers). One long-lived General does the searching and writing; the questions and answers are kept in a git-ignored `QA.md`. Stops before planning. |
 | `/planning` | Turns a settled spec into a plan folder of self-contained sub-plans, built by `/dictator`. |
-| `/chief-alone`, `/chief-together` | Chief-of-staff modes for running several tickets through sub-agents. |
 | `/dictator` | The main session only directs: sub-agents investigate, build, review and land the work. Works with any models. |
 
 `planning/scripts/plan-lint` checks plan folders and agent reports deterministically: evidence quotes, structure, factual findings and size caps.
@@ -38,7 +37,7 @@ Lean sub-agent types in `agents/`.
 
 ```bash
 git clone git@github.com:arenalkyle/skills.git
-for s in grill-the-plan planning chief-alone chief-together dictator; do ln -s "$PWD/skills/$s" ~/.claude/skills/$s; done
+for s in grill-the-plan planning dictator; do ln -s "$PWD/skills/$s" ~/.claude/skills/$s; done
 mkdir -p ~/.claude/agents && ln -s "$PWD"/skills/agents/*.md ~/.claude/agents/
 ```
 
