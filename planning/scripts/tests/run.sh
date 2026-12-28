@@ -92,7 +92,11 @@ sp() { # id deps interfaces file
     for h in Tests Steps Gate Report 'Out of scope' 'Stop and report when'; do printf '## %s\nx\n' "$h"; done
   } >"$H/sub-plans/$1-x.md"
 }
-lint() { python3 "$S/plan-lint" "$H" "$W"; }
+lint() {
+  [[ -e $H/PLAN.md ]] || printf '| SP-01 |\n| SP-02 |\n' >"$H/PLAN.md"
+  [[ -e $H/tests/TEST-PLAN.md ]] || printf '| Requirement | Verify | Test | Red | Sub-plan |\n|---|---|---|---|---|\n' >"$H/tests/TEST-PLAN.md"
+  python3 "$S/plan-lint" "$H" "$W"
+}
 sp SP-01 '' '- Produces: `fn made(a: u32) -> u32`' src/one.rs
 sp SP-02 SP-01 '- Consumes: `fn made(a: u32) -> u32` from SP-01\n- Consumes: `fn old()` from `src/a.rs`' src/two.rs
 expect "matching interfaces pass" 0 '0 error.s., 0 warning' lint
@@ -450,6 +454,97 @@ keeps_lf() {
   [[ $(tr -cd '\r' <"$Q/r.md" | wc -c) -eq 0 ]] || { echo "CR byte written"; return 1; }
 }
 expect "fix-lines keeps LF" 0 "" keeps_lf
+
+# --- plan-lint: file mode, core files, models, stages ---
+C="$T/core"; CP="$C/plan"
+stage() { printf -- '---\nupdated: 2099-01-01\n---\n- **Stage:** %s\n' "$1" >"$CP/STATUS.md"; }
+fresh() { rm -rf "$C"; mkdir -p "$CP"/{sub-plans,findings,reviews,tests}; stage planning; }
+cplan() { python3 "$S/plan-lint" "$CP" "$C"; }
+cfile() { python3 "$S/plan-lint" file "$CP/$1" "$C"; }
+sp4() { # file name, model
+  { printf -- '---\nid: %s\ntitle: t\nkind: docs\nrepo: app\nmodel: %s\ndepends_on: []\nstatus: todo\n---\n' "${1:0:5}" "$2"
+    for h in Goal 'Read first' Files Interfaces Tests Steps Gate Report 'Out of scope' 'Stop and report when'; do printf '## %s\nx\n' "$h"; done
+  } >"$CP/sub-plans/$1"
+}
+table() { printf '| SP-01 |\n' >"$CP/PLAN.md"; }
+
+fresh; printf '### C-1 maybe\n' >"$CP/findings/CLAIMS.md"
+expect "file mode checks claims" 1 'C201' cfile findings/CLAIMS.md
+fresh; printf 'Fine.\n' >"$CP/reviews/SP-01.md"
+expect "file mode checks reviews" 1 'R904' cfile reviews/SP-01.md
+fresh; printf '### C-001 · confirmed\n**Claim:** x\n**Needed by:** y\n' >"$CP/findings/verify-1.md"
+expect "file mode checks verifier files" 1 'C205' cfile findings/verify-1.md
+
+core_files() {
+  local out
+  stage approved
+  printf '| R | Sub-plan |\n|---|---|\n' >"$CP/tests/TEST-PLAN.md"
+  out=$(cplan) && { echo "$out"; return 1; }
+  grep -q 'P506' <<<"$out" || { echo "$out"; return 1; }
+  printf '# Plan\n' >"$CP/PLAN.md"; rm "$CP/tests/TEST-PLAN.md"
+  out=$(cplan) && { echo "$out"; return 1; }
+  grep -q 'P507' <<<"$out" || { echo "$out"; return 1; }
+}
+fresh; expect "approved needs its core files" 0 "" core_files
+fresh; printf '| R | Sub-plan |\n|---|---|\n| x | SP-99 |\n' >"$CP/tests/TEST-PLAN.md"
+expect "unknown sub-plan in a test row fails" 1 'C610.*SP-99' cplan
+
+duplicate() {
+  local out code
+  table; sp4 SP-01-a.md haiku; sp4 SP-01-b.md haiku
+  out=$(cplan) && { echo "$out"; return 1; }
+  grep -q 'P508' <<<"$out" || { echo "$out"; return 1; }
+  out=$("$S/new-subplan" "$CP" SP-01 z docs app sonnet 2>&1); code=$?
+  [[ $code == 1 ]] && grep -q 'used' <<<"$out" || { echo "$code $out"; return 1; }
+}
+fresh; expect "duplicate id fails" 0 "" duplicate
+fresh; table; sp4 SP-01-x.md haiku; : >"$CP/sub-plans/.DS_Store"
+expect "stray files are not sub-plans" 0 '0 error' cplan
+fresh; table; sp4 SP-01-x.md some-new-model
+expect "any builder model" 0 '0 error' cplan
+fresh; table; sp4 SP-01-x.md ''
+expect "empty model fails" 1 'S404' cplan
+fresh; printf 'word %.0s' {1..400} >>"$CP/STATUS.md"
+expect "long status passes" 0 '0 error' cplan
+
+unused_stages() {
+  local out s
+  for s in 'final review' 'awaiting merge'; do
+    stage "$s"
+    out=$(cplan) && { echo "$s: $out"; return 1; }
+    grep -q 'P502' <<<"$out" || { echo "$s: $out"; return 1; }
+  done
+}
+fresh; expect "unused stages fail" 0 "" unused_stages
+
+notes() {
+  local out
+  printf -- '- Nothing backs this.\n' >"$CP/findings/SP-01-notes.md"
+  out=$(cfile findings/SP-01-notes.md) || { echo "$out"; return 1; }
+  out=$(cplan) || { echo "$out"; return 1; }
+}
+fresh; expect "sub-plan notes need no evidence" 0 "" notes
+
+run_file() {
+  local out f
+  printf 'one\ntwo\nthree\n' >"$C/a.txt"
+  { printf '`%s:L%s`\n> made up\n' Makefile 1 gone.md 1
+    printf '`%s:L%s`\n>\n' a.txt 1
+    printf '`%s:L%s`\n> one\n' a.txt '1,3'
+    printf 'Two is there, `%s:%s`.\n' a.txt 2
+  } >"$CP/RUN.md"
+  cp "$CP/RUN.md" "$CP/RUN-2099-01-01.md"
+  out=$(cplan) || { echo "$out"; return 1; }
+  for f in RUN.md RUN-2099-01-01.md; do
+    out=$(cfile "$f") || { echo "$out"; return 1; }
+  done
+  printf 'key s%s\n' 'k-abcdefghij0123456789ABCD' >>"$CP/RUN.md"
+  out=$(cfile RUN.md) && { echo "$out"; return 1; }
+  grep -q 'X801' <<<"$out" || { echo "$out"; return 1; }
+  out=$(cplan) && { echo "$out"; return 1; }
+  grep -q 'X801' <<<"$out" || { echo "$out"; return 1; }
+}
+fresh; expect "run file is the user's words" 0 "" run_file
 
 # --- overlaps ---
 expect "overlaps lists unfinished plan" 0 '2026-01-01-demo · grilled' "$S/overlaps" "$T/plans"

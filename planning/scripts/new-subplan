@@ -13,6 +13,9 @@ plan=$1 id=$2 slug=$3 kind=$4 repo=$5 model=$6 deps=${7:-}
 [[ $id =~ ^SP-[0-9]{2}$ ]] || { echo "id must look like SP-07" >&2; exit 2; }
 out="$plan/sub-plans/$id-$slug.md"
 [[ -e $out ]] && { echo "exists: $out" >&2; exit 1; }
+for f in "$plan/sub-plans/$id"-*.md; do
+  if [[ -e $f ]]; then echo "id $id is already used: $f" >&2; exit 1; fi
+done
 mkdir -p "$plan/sub-plans"
 dep_list=$(sed 's/,/, /g' <<<"$deps")
 {

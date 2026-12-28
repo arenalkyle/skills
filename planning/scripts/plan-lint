@@ -11,17 +11,16 @@ CODE path:line: message -- fix: ...   and the exit code is 1 when any error rema
 import os, re, sys, datetime
 
 CAPS = {  # prose words, not counting quotes and code blocks
-    'decision': 250, 'claim': 60, 'finding': 500, 'subplan': 1000, 'status': 150,
+    'decision': 250, 'claim': 60, 'finding': 500, 'subplan': 1000,
     'plan': 1500, 'spec': 2500, 'review': 800, 'report': 800,
 }
 MAX_QUOTE_LINES = 12
-STAGES = {'grilling', 'grilled', 'planning', 'approved', 'implementing', 'final review', 'awaiting merge', 'done'}
+STAGES = {'grilling', 'grilled', 'planning', 'approved', 'implementing', 'done'}
 CLAIM_STATES = {'unverified', 'confirmed', 'refuted', 'unclear', 'judgment'}
 SP_KEYS = {'id', 'title', 'kind', 'repo', 'model', 'depends_on', 'status'}
 SP_OPTIONAL = {'base_sha', 'risk'}
 SP_RISKS = {'none', 'state', 'concurrency', 'persistence', 'security', 'parsing'}
 SP_KINDS = {'code', 'docs', 'config'}
-SP_MODELS = {'haiku', 'sonnet', 'opus'}
 SP_STATES = {'todo', 'red', 'locked', 'green', 'reviewed', 'done', 'merged', 'blocked'}
 SP_SECTIONS = ['Goal', 'Read first', 'Files', 'Interfaces', 'Tests', 'Steps', 'Gate', 'Report', 'Out of scope', 'Stop and report when']
 
@@ -302,9 +301,11 @@ def check_subplan(path, lines, all_ids):
     expect = os.path.basename(path)[:5]
     if fm.get('id') and fm['id'] != expect:
         report('S403', path, 1, f'id {fm["id"]} does not match file name {expect}', 'make them match')
-    for key, allowed in (('kind', SP_KINDS), ('model', SP_MODELS), ('status', SP_STATES), ('risk', SP_RISKS)):
+    for key, allowed in (('kind', SP_KINDS), ('status', SP_STATES), ('risk', SP_RISKS)):
         if fm.get(key) and fm[key] not in allowed:
             report('S404', path, 1, f'{key}: {fm[key]} not allowed', f'use one of {sorted(allowed)}')
+    if fm.get('model') == '':
+        report('S404', path, 1, 'model: is empty', 'name the model that builds it')
     for d in re.findall(r'SP-\d{2}', fm.get('depends_on', '')):
         if d not in all_ids:
             report('S405', path, 1, f'depends_on {d}, which does not exist', 'point at a real sub-plan')
@@ -320,7 +321,7 @@ def check_subplan(path, lines, all_ids):
             report('S410', path, body[s][0], f'section "## {s}" is empty', 'fill it, or write Standard. where STANDARD.md has the section')
     std = [s for s, (_, b) in body.items() if b == ['Standard.']]
     if std:
-        sp_path = os.path.join(os.path.dirname(os.path.dirname(path)), 'STANDARD.md')
+        sp_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(path))), 'STANDARD.md')
         standard = read(sp_path) if os.path.isfile(sp_path) else []
         have = {l[3:].strip() for l in standard or [] if l.startswith('## ')}
         for s in std if standard is not None else []:
@@ -341,13 +342,17 @@ def check_subplan(path, lines, all_ids):
     placeholders(path, lines); cap(path, lines, 'subplan')
 
 
+def stage_of(lines):
+    m = re.search(r'\*\*Stage:\*\*\s*([a-z ]+)', '\n'.join(lines))
+    return m.group(1).strip() if m else None
+
+
 def check_status(path, lines, plan):
     fm = frontmatter(lines) or {}
     upd = fm.get('updated', '')
     if not re.match(r'^\d{4}-\d{2}-\d{2}$', upd):
         report('P501', path, 1, 'missing updated: YYYY-MM-DD', 'add it to the frontmatter'); upd = None
-    m = re.search(r'\*\*Stage:\*\*\s*([a-z ]+)', '\n'.join(lines))
-    stage = m.group(1).strip() if m else None
+    stage = stage_of(lines)
     if stage not in STAGES:
         report('P502', path, 1, f'stage "{stage}" not allowed', f'use one of {sorted(STAGES)}')
     day = None
@@ -361,7 +366,6 @@ def check_status(path, lines, plan):
                      for d, _, fs in os.walk(plan) for f in fs if f.endswith('.md'))
         if day < newest:
             report('P503', path, 1, f'updated {upd}, but plan files changed on {newest}', 'update STATUS.md to the current state', warn=True)
-    cap(path, lines, 'status')
     return stage
 
 
@@ -605,11 +609,19 @@ def loose_requirement(lines, i):
     return m.group('id') if '`verify:' in text else None
 
 
-def check_coverage(plan):
+def check_coverage(plan, ids):
     spec, tp = os.path.join(plan, 'SPEC.md'), os.path.join(plan, 'tests', 'TEST-PLAN.md')
-    if not (os.path.isfile(spec) and os.path.isfile(tp)): return
-    table, lines = read(tp), read(spec)
-    if table is None or lines is None: return
+    if not os.path.isfile(tp): return
+    table = read(tp)
+    if table is None: return
+    for n, l in prose_lines(table):
+        if l.startswith('|'):
+            for x in re.findall(r'SP-\d{2}', l.strip().strip('|').split('|')[-1]):
+                if x not in ids:
+                    report('C610', tp, n, f'row names {x}, which has no file', 'fix the id or add the sub-plan')
+    if not os.path.isfile(spec): return
+    lines = read(spec)
+    if lines is None: return
     rows = [l for l in table if l.startswith('|')]
     # a plan written before requirement ids has none in any row: coverage can only warn there
     # a table with no rows under its header is not an old plan, just an unfilled one
@@ -658,6 +670,50 @@ def check_qa(path, lines):
             asked = asked or marked
 
 
+def subplan_files(plan):
+    d = os.path.join(plan, 'sub-plans')
+    return [f for f in sorted(os.listdir(d)) if re.match(r'^SP-\d{2}.*\.md$', f)] if os.path.isdir(d) else []
+
+
+def decision_names(plan):
+    d = os.path.join(plan, 'decisions')
+    return os.listdir(d) if os.path.isdir(d) else []
+
+
+def check_file(f, rel, root, lines, stage, ids, dnames):
+    """The checks for one file, chosen by rel, its path in the plan folder: folder first, then name.
+    False when no rule recognises it."""
+    base = os.path.basename(rel)
+    if rel == 'QA.md':  # the owner's own words: no evidence rules
+        secrets(f, lines); check_qa(f, lines); return True
+    if rel == base and re.match(r'^RUN(-.*)?\.md$', base):  # holds the user's words too
+        secrets(f, lines); return True
+    lines = check_evidence(f, root, lines); secrets(f, lines)
+    if rel == 'findings/GUESSES.md':
+        check_guesses(f, lines)
+    elif rel == 'findings/CLAIMS.md':
+        check_claims(f, lines, stage)
+    elif re.match(r'^findings/verify-.*\.md$', rel):
+        check_claims(f, lines, stage); cap(f, lines, 'report')
+    elif rel.startswith('decisions/') and re.match(r'^\d{3}-', base):
+        check_decision(f, lines, dnames)
+    elif rel.startswith('sub-plans/'):
+        check_subplan(f, lines, ids)
+    elif re.match(r'^findings/SP-\d{2}-notes\.md$', rel):
+        cap(f, lines, 'finding')
+    elif rel.startswith('findings/'):
+        check_finding(f, lines); cap(f, lines, 'finding')
+    elif rel.startswith('reviews/'):
+        check_review(f, lines); cap(f, lines, 'review')
+    elif rel == 'PLAN.md':
+        check_plan_table(f, lines, ids); placeholders(f, lines); cap(f, lines, 'plan')
+    elif rel == 'SPEC.md':
+        placeholders(f, lines); cap(f, lines, 'spec'); check_reality(f, lines, stage); check_lifecycles(f, lines, stage)
+    else:
+        return rel in ('STATUS.md', 'STANDARD.md', 'tests/TEST-PLAN.md')
+    return True
+
+
 def lint_plan(plan, root):
     stage = None
     sp = os.path.join(plan, 'STATUS.md')
@@ -667,51 +723,50 @@ def lint_plan(plan, root):
             stage = check_status(sp, status, plan)
     else:
         report('P500', sp, 1, 'missing STATUS.md', 'create it from layout.md')
+    if stage in ('approved', 'implementing', 'done'):
+        for code, rel in (('P506', 'PLAN.md'), ('P507', 'tests/TEST-PLAN.md')):
+            path = os.path.join(plan, *rel.split('/'))
+            if not os.path.isfile(path):
+                report(code, path, 1, f'stage {stage} without {rel}', 'write it, or set the stage back')
     files = [os.path.join(d, f) for d, _, fs in os.walk(plan) for f in fs if f.endswith('.md')]
-    sub_dir = os.path.join(plan, 'sub-plans')
-    ids = {f[:5] for f in os.listdir(sub_dir)} if os.path.isdir(sub_dir) else set()
-    dec_dir = os.path.join(plan, 'decisions')
-    dnames = os.listdir(dec_dir) if os.path.isdir(dec_dir) else []
+    names, seen = subplan_files(plan), {}
+    for f in names:
+        first = seen.setdefault(f[:5], f)
+        if first != f:
+            report('P508', os.path.join(plan, 'sub-plans', f), 1, f'id {f[:5]} is also used by {first}', 'give each sub-plan its own id')
+    ids, dnames = set(seen), decision_names(plan)
     for f in sorted(files):
         rel = os.path.relpath(f, plan).replace(os.sep, '/'); lines = read(f)
-        base = os.path.basename(f)
-        if lines is None: continue
-        if rel == 'QA.md':  # the owner's own words: no evidence rules
-            secrets(f, lines); check_qa(f, lines); continue
-        lines = check_evidence(f, root, lines); secrets(f, lines)
-        if rel == 'findings/GUESSES.md':
-            check_guesses(f, lines)
-        elif rel == 'findings/CLAIMS.md':
-            check_claims(f, lines, stage)
-        elif rel.startswith('decisions/') and re.match(r'^\d{3}-', base):
-            check_decision(f, lines, dnames)
-        elif rel.startswith('sub-plans/'):
-            check_subplan(f, lines, ids)
-        elif rel.startswith('findings/'):
-            check_finding(f, lines); cap(f, lines, 'finding')
-        elif rel.startswith('reviews/'):
+        if lines is not None:
+            check_file(f, rel, root, lines, stage, ids, dnames)
+    check_graph(plan, root); check_coverage(plan, ids)
+
+
+def lint_file(f, root):
+    lines = read(f)
+    if lines is None: return
+    path = os.path.abspath(f)
+    folder, base = os.path.basename(os.path.dirname(path)), os.path.basename(path)
+    plan, rel = os.path.dirname(path), base
+    if folder in ('findings', 'reviews', 'decisions', 'sub-plans', 'tests'):
+        plan, rel = os.path.dirname(plan), f'{folder}/{base}'
+    sp = os.path.join(plan, 'STATUS.md')
+    status = read(sp) if os.path.isfile(sp) else None
+    stage = stage_of(status) if status else None
+    if rel == 'STATUS.md':
+        check_status(f, lines, plan)
+    ids = {x[:5] for x in subplan_files(plan)}
+    if not check_file(f, rel, root, lines, stage, ids, decision_names(plan)):
+        # check_file has run the evidence and secret checks
+        if 'review' in base.lower():
             check_review(f, lines); cap(f, lines, 'review')
-        elif rel == 'PLAN.md':
-            check_plan_table(f, lines, ids); placeholders(f, lines); cap(f, lines, 'plan')
-        elif rel == 'SPEC.md':
-            placeholders(f, lines); cap(f, lines, 'spec'); check_reality(f, lines, stage); check_lifecycles(f, lines, stage)
-    check_graph(plan, root); check_coverage(plan)
+        else:
+            cap(f, lines, 'report')
 
 
 def main():
     if len(args) == 3 and args[0] == 'file':
-        f, root = args[1], args[2]
-        lines = read(f)
-        if lines is not None:
-            lines = check_evidence(f, root, lines); secrets(f, lines)
-            base = os.path.basename(f)
-            in_findings = os.path.basename(os.path.dirname(os.path.abspath(f))) == 'findings'
-            if in_findings and base != 'CLAIMS.md' and not base.startswith('verify-'): kind = 'finding'
-            elif 'review' in base.lower(): kind = 'review'
-            else: kind = 'report'
-            if kind == 'finding': check_finding(f, lines)
-            if kind == 'review': check_review(f, lines)
-            cap(f, lines, kind)
+        lint_file(args[1], args[2])
     elif len(args) == 2:
         lint_plan(args[0], args[1])
     else:
