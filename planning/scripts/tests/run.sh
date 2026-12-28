@@ -375,6 +375,82 @@ printf 'word %.0s' {1..501} >"$F/07-long.md"
 expect "finding: over 500 words fails in file mode" 1 'B601.*cap 500' python3 "$S/plan-lint" file "$F/07-long.md" "$T/lint"
 expect "verifier output keeps the report cap" 0 '0 error' bash -c "cp '$F/07-long.md' '$F/verify-1.md' && python3 '$S/plan-lint' file '$F/verify-1.md' '$T/lint'"
 
+# --- plan-lint: quotes, secrets, false alarms and crashes ---
+# bad samples are split with %s, so this file never holds one whole
+Q="$T/quotes"; mkdir -p "$Q/my dir" "$Q/plan/sub-plans"
+printf 'one\ntwo\nthree\n' >"$Q/a.txt"
+printf 'real text\n' >"$Q/my dir/a.md"
+one() { python3 "$S/plan-lint" file "$Q/r.md" "$Q" "$@"; }
+cites() { printf 'A.\n`%s:L%s`\n%s\n' "$1" "$2" "$3" >"$Q/r.md"; } # path, rows, quote line
+status() { printf '%b---\nupdated: %s\n---\n- **Stage:** planning\n' "$1" "$2" >"$Q/plan/STATUS.md"; } # prefix, date
+whole() { python3 "$S/plan-lint" "$Q/plan" "$Q"; }
+
+cites Makefile 1 '> made up'
+expect "extensionless path is checked" 1 'E104' one
+cites 'my dir/a.md' 1 '> made up'
+expect "path with a space is checked" 1 'E106' one
+cites a.txt '1,3' '> one'
+expect "several ranges fail" 1 'E101' one
+cites a.txt 1 '>'
+expect "blank quote fails" 1 'E102' one
+
+sk_word() {
+  local out
+  printf 'See docs/as%s\n' 'k-the-owner-which-option.md' >"$Q/r.md"
+  out=$(one) || { echo "$out"; return 1; }
+  grep -q '0 error' <<<"$out" || { echo "$out"; return 1; }
+  printf 'key s%s\n' 'k-abcdefghij0123456789ABCD' >"$Q/r.md"
+  out=$(one) && { echo "$out"; return 1; }
+  grep -q 'X801' <<<"$out" || { echo "$out"; return 1; }
+}
+expect "sk inside a word passes" 0 "" sk_word
+
+printf 'The status line %s shows cost.\n\nCall `example.com:%s`.\n' 2 443 >"$Q/r.md"
+expect "prose and ports pass" 0 '0 error' one
+printf 'A.\n```text\n`%s:L%s`\n> made up\n```\n' gone.md 1 >"$Q/r.md"
+expect "fenced citation is ignored" 0 '0 error' one
+
+placeholder() {
+  local out
+  status '' 2099-01-01
+  printf '# Plan\nName the `TO%s` list.\n' DO >"$Q/plan/PLAN.md"
+  out=$(whole) || { echo "$out"; return 1; }
+  ! grep -q 'B602' <<<"$out" || { echo "$out"; return 1; }
+  printf '# Plan\nTO%s\n' DO >"$Q/plan/PLAN.md"
+  out=$(whole) && { echo "$out"; return 1; }
+  grep -q 'B602' <<<"$out" || { echo "$out"; return 1; }
+}
+expect "placeholder in backticks passes" 0 "" placeholder
+rm -f "$Q/plan/PLAN.md"
+
+bom() {
+  local out
+  status '\357\273\277' 2099-01-01
+  out=$(whole) || { echo "$out"; return 1; }
+  ! grep -q 'P501' <<<"$out" || { echo "$out"; return 1; }
+}
+expect "BOM is read" 0 "" bom
+
+unreadable() {
+  local out
+  printf '\377\376x\0\n\0' >"$Q/r.md"
+  out=$(one 2>&1) && { echo "$out"; return 1; }
+  grep -q 'E100' <<<"$out" && ! grep -q 'Traceback' <<<"$out" || { echo "$out"; return 1; }
+  status '' "2026-02-$((31))"
+  out=$(whole 2>&1) && { echo "$out"; return 1; }
+  grep -q 'P501' <<<"$out" && ! grep -q 'Traceback' <<<"$out" || { echo "$out"; return 1; }
+}
+expect "UTF-16 and impossible date are errors" 0 "" unreadable
+
+keeps_lf() {
+  local out
+  cites a.txt 1 '> two'
+  out=$(one --fix-lines) || { echo "$out"; return 1; }
+  grep -q 'FIXED' <<<"$out" || { echo "$out"; return 1; }
+  [[ $(tr -cd '\r' <"$Q/r.md" | wc -c) -eq 0 ]] || { echo "CR byte written"; return 1; }
+}
+expect "fix-lines keeps LF" 0 "" keeps_lf
+
 # --- overlaps ---
 expect "overlaps lists unfinished plan" 0 '2026-01-01-demo · grilled' "$S/overlaps" "$T/plans"
 

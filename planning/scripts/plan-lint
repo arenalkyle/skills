@@ -25,20 +25,23 @@ SP_MODELS = {'haiku', 'sonnet', 'opus'}
 SP_STATES = {'todo', 'red', 'locked', 'green', 'reviewed', 'done', 'merged', 'blocked'}
 SP_SECTIONS = ['Goal', 'Read first', 'Files', 'Interfaces', 'Tests', 'Steps', 'Gate', 'Report', 'Out of scope', 'Stop and report when']
 
-CITE = re.compile(r'`([^`\s]+?\.[A-Za-z0-9]+):L(\d+)(?:-(\d+))?`')
+CITE = re.compile(r'`(?!\s)([^`\n]+?)(?<!\s):L(\d+)(?:-(\d+))?`')  # any path; spaces inside, never across a backtick
 NEAR_MISS = [
     (re.compile(r'(?<![`\w])[\w./-]+\.(?:md|ts|js|java|kt|kts|json|ya?ml|sh|py|cjs|mjs|toml|gradle):\d+(?:-\d+)?\b'), 'line number without `L`, or not in backticks'),
-    (re.compile(r'^(?!\s*\|).*`[^`\s]+\.[A-Za-z]\w*:\d+(?:-\d+)?`'), 'line number without `L`'),
+    # a host with a port is not a file: no "/" before the colon, and a domain ending
+    (re.compile(r'^(?!\s*\|).*`(?![^`\s/:]+\.(?:com|org|net|io|dev|ai|app|local):)[^`\s]+\.[A-Za-z]\w*:\d+(?:-\d+)?`'), 'line number without `L`'),
     (re.compile(r'[\w./-]+\.\w+#L\d+'), 'GitHub-style #L anchor'),
     (re.compile(r'`[^`\s]+\.\w+:L\d+-L\d+`'), 'range written L25-L30; write L25-30'),
-    (re.compile(r'\b(?:line|lines|ln)\s+\d+\b', re.I), 'prose line reference'),
+    (re.compile(r'`[^`\n]+:L\d+(?:-\d+)?(?:,\s*L?\d+(?:-\d+)?)+`'), 'several ranges; cite each on its own line'),
 ]
-SECRET = re.compile(r'(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|sk-[A-Za-z0-9_-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})')
+SECRET = re.compile(r'(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})')
 PLACEHOLDER = re.compile(r'\b(TBD|TODO|FIXME|XXX)\b|^\s*\.\.\.\s*$|[Ll]orem ipsum')
 LINES = re.compile(r':L?\d+(?:-\d+)?(?:,\s*L?\d+(?:-\d+)?)*$')  # the line suffix of a path
 ENTRY = r'`([^`]+)`\s+from\s+(?:(SP-\d{2})|`([^`]+)`)'  # one Consumes entry: signature and source
 
+sys.stdout.reconfigure(encoding='utf-8')
 errors = warnings = 0
+unreadable = set()  # paths already reported as not UTF-8
 fix = '--fix-lines' in sys.argv
 args = [a for a in sys.argv[1:] if a != '--fix-lines']
 
@@ -72,6 +75,7 @@ def words(lines):
 def check_evidence(path, root, lines):
     """Validate every citation; return the (possibly re-anchored) lines."""
     out = list(lines); i = 0; changed = False
+    shown = {n - 1 for n, _ in prose_lines(lines)}  # outside fences and quotes
     for n, l in prose_lines(lines):
         if len(CITE.findall(l)) > 1:
             report('E107', path, n, 'more than one citation on a line', 'put each citation on its own line, each followed by its own quote')
@@ -81,7 +85,7 @@ def check_evidence(path, root, lines):
             if rx.search(l):
                 report('E101', path, n, f'malformed citation ({why})', 'cite as `path/file.ext:Lstart-end` in backticks, then quote the lines with "> "'); break
     while i < len(lines):
-        m = CITE.search(lines[i]) if not lines[i].startswith('>') else None
+        m = CITE.search(lines[i]) if i in shown else None
         if not m:
             i += 1; continue
         cl = i; fpath, a = m.group(1), int(m.group(2)); b = int(m.group(3) or a)
@@ -89,14 +93,14 @@ def check_evidence(path, root, lines):
         while j < len(lines) and lines[j].startswith('>'):
             quote.append(lines[j][1:].strip()); j += 1
         i = j
-        if not quote:
+        if not norm(' '.join(quote)):
             report('E102', path, cl + 1, f'citation {fpath}:L{a}-{b} has no quote', 'add the verbatim cited lines below it, each starting with "> "'); continue
         if len(quote) > MAX_QUOTE_LINES:
             report('E103', path, cl + 1, f'quote is {len(quote)} lines (max {MAX_QUOTE_LINES})', 'quote only the lines the claim relies on')
         full = fpath if os.path.isabs(fpath) else os.path.join(root, fpath)
         if not os.path.isfile(full):
             report('E104', path, cl + 1, f'no such file {fpath} (relative to {root})', 'use the path from the workspace root, with its extension'); continue
-        src = open(full, encoding='utf-8', errors='replace').read().splitlines()
+        src = read(full, source=True)
         q = norm(' '.join(quote))
         if 1 <= a <= b <= len(src) and q in norm(' '.join(src[a - 1:b])):
             continue
@@ -114,7 +118,8 @@ def check_evidence(path, root, lines):
         else:
             report('E106', path, cl + 1, f'quote not found in {fpath} (stale or not verbatim)', 're-read the file and quote its current text exactly; if the fact changed, re-verify the claim')
     if changed:
-        open(path, 'w', encoding='utf-8').write('\n'.join(out) + '\n')
+        with open(path, 'w', encoding='utf-8', newline='\n') as f:
+            f.write('\n'.join(out) + '\n')
     return out
 
 
@@ -152,12 +157,22 @@ def placeholders(path, lines):
     for n, l in prose_lines(lines):
         if n <= body_start:
             continue
-        if PLACEHOLDER.search(l):
+        if PLACEHOLDER.search(re.sub(r'`[^`]*`', ' x ', l)):  # a named word is not a gap
             report('B602', path, n, 'placeholder text', 'replace it with the decision, or delete the line')
 
 
-def read(p):
-    return open(p, encoding='utf-8').read().splitlines()
+def read(p, source=False):
+    """The lines of p, the only way a file is read. A source (cited or searched) never fails;
+    a plan or checked file that is not UTF-8 is reported once and gives None: skip it."""
+    try:
+        with open(p, encoding='utf-8-sig', errors='replace' if source else 'strict') as f:
+            return f.read().splitlines()
+    except UnicodeDecodeError:
+        key = os.path.normcase(os.path.abspath(p))
+        if key not in unreadable:
+            unreadable.add(key)
+            report('E100', p, 1, 'not UTF-8 text', 'save it as UTF-8')
+        return None
 
 
 def frontmatter(lines):
@@ -306,8 +321,9 @@ def check_subplan(path, lines, all_ids):
     std = [s for s, (_, b) in body.items() if b == ['Standard.']]
     if std:
         sp_path = os.path.join(os.path.dirname(os.path.dirname(path)), 'STANDARD.md')
-        have = {l[3:].strip() for l in read(sp_path) if l.startswith('## ')} if os.path.isfile(sp_path) else set()
-        for s in std:
+        standard = read(sp_path) if os.path.isfile(sp_path) else []
+        have = {l[3:].strip() for l in standard or [] if l.startswith('## ')}
+        for s in std if standard is not None else []:
             if s not in have:
                 report('S411', path, body[s][0], f'"## {s}" says Standard. but STANDARD.md has no such section',
                        'copy reference/standard-sections.md into the plan as STANDARD.md, or write the section out')
@@ -334,10 +350,16 @@ def check_status(path, lines, plan):
     stage = m.group(1).strip() if m else None
     if stage not in STAGES:
         report('P502', path, 1, f'stage "{stage}" not allowed', f'use one of {sorted(STAGES)}')
+    day = None
     if upd:
+        try:
+            day = datetime.date.fromisoformat(upd)
+        except ValueError:
+            report('P501', path, 1, f'updated: {upd} is not a real date', "write today's date as YYYY-MM-DD")
+    if day:
         newest = max(datetime.date.fromtimestamp(os.path.getmtime(os.path.join(d, f)))
                      for d, _, fs in os.walk(plan) for f in fs if f.endswith('.md'))
-        if datetime.date.fromisoformat(upd) < newest:
+        if day < newest:
             report('P503', path, 1, f'updated {upd}, but plan files changed on {newest}', 'update STATUS.md to the current state', warn=True)
     cap(path, lines, 'status')
     return stage
@@ -497,7 +519,9 @@ def check_graph(plan, root):
     sps = {}
     for f in sorted(os.listdir(sub_dir)):
         if not re.match(r'^SP-\d{2}.*\.md$', f): continue
-        path = os.path.join(sub_dir, f); lines = read(path); fm = frontmatter(lines) or {}
+        path = os.path.join(sub_dir, f); lines = read(path)
+        if lines is None: continue
+        fm = frontmatter(lines) or {}
         sps[f[:5]] = dict(path=path, deps=re.findall(r'SP-\d{2}', fm.get('depends_on', '')),
                           repo=fm.get('repo', ''), faces=items(lines, 'Interfaces'), files=items(lines, 'Files'),
                           tests=items(lines, 'Tests'), batch='Batch' in section_bodies(lines))
@@ -520,7 +544,8 @@ def check_graph(plan, root):
     # a producer written in prose has no signature to compare with, so a mismatch only warns
     signed = {i: any(k == 'Produces' and t.startswith('`') for k, _, t in f) for i, f in faces.items()}
     plan_md = os.path.join(plan, 'PLAN.md')
-    shared = plan_signatures(read(plan_md)) if os.path.isfile(plan_md) else None
+    plan_lines = read(plan_md) if os.path.isfile(plan_md) else None
+    shared = None if plan_lines is None else plan_signatures(plan_lines)
     more = re.compile(r'\s*(?:[,;]\s*(?:and\s+)?|and\s+)' + ENTRY)
     for i, v in sps.items():
         for kind, n, text in faces[i]:
@@ -546,7 +571,7 @@ def check_graph(plan, root):
                     rel = LINES.sub('', src); name = symbol(sig)
                     # relative to the workspace root, else to the sub-plan's repo
                     fp = next((p for p in (os.path.join(root, rel), os.path.join(root, v['repo'], rel)) if os.path.isfile(p)), '')
-                    if not fp or (name and not re.search(rf'\b{name}\b', open(fp, encoding='utf-8', errors='replace').read())):
+                    if not fp or (name and not re.search(rf'\b{name}\b', '\n'.join(read(fp, source=True)))):
                         report('C603', v['path'], n, f'`{name}` is not in {src}', 'cite the file that has it, or the sub-plan that produces it')
 
     owners = {}
@@ -583,13 +608,14 @@ def loose_requirement(lines, i):
 def check_coverage(plan):
     spec, tp = os.path.join(plan, 'SPEC.md'), os.path.join(plan, 'tests', 'TEST-PLAN.md')
     if not (os.path.isfile(spec) and os.path.isfile(tp)): return
-    rows = [l for l in read(tp) if l.startswith('|')]
+    table, lines = read(tp), read(spec)
+    if table is None or lines is None: return
+    rows = [l for l in table if l.startswith('|')]
     # a plan written before requirement ids has none in any row: coverage can only warn there
     # a table with no rows under its header is not an old plan, just an unfilled one
     data = [r for r in rows[1:] if not re.match(r'^[|\s:-]+$', r)]
     by_id = not data or any(re.search(r'\bR-[A-Z]*\d+\b', r) for r in rows)
-    lines = read(spec)
-    prose = {n for n, _ in prose_lines(lines)}
+    prose ={n for n, _ in prose_lines(lines)}
     for n, l in enumerate(lines, 1):
         m = re.match(r'^\s*[-*]\s+\*\*(R-[A-Z]*\d+)\*\*', l)
         rid, loose = m and m.group(1), False
@@ -636,7 +662,9 @@ def lint_plan(plan, root):
     stage = None
     sp = os.path.join(plan, 'STATUS.md')
     if os.path.isfile(sp):
-        stage = check_status(sp, read(sp), plan)
+        status = read(sp)
+        if status is not None:
+            stage = check_status(sp, status, plan)
     else:
         report('P500', sp, 1, 'missing STATUS.md', 'create it from layout.md')
     files = [os.path.join(d, f) for d, _, fs in os.walk(plan) for f in fs if f.endswith('.md')]
@@ -647,6 +675,7 @@ def lint_plan(plan, root):
     for f in sorted(files):
         rel = os.path.relpath(f, plan).replace(os.sep, '/'); lines = read(f)
         base = os.path.basename(f)
+        if lines is None: continue
         if rel == 'QA.md':  # the owner's own words: no evidence rules
             secrets(f, lines); check_qa(f, lines); continue
         lines = check_evidence(f, root, lines); secrets(f, lines)
@@ -672,15 +701,17 @@ def lint_plan(plan, root):
 def main():
     if len(args) == 3 and args[0] == 'file':
         f, root = args[1], args[2]
-        lines = check_evidence(f, root, read(f)); secrets(f, lines)
-        base = os.path.basename(f)
-        in_findings = os.path.basename(os.path.dirname(os.path.abspath(f))) == 'findings'
-        if in_findings and base != 'CLAIMS.md' and not base.startswith('verify-'): kind = 'finding'
-        elif 'review' in base.lower(): kind = 'review'
-        else: kind = 'report'
-        if kind == 'finding': check_finding(f, lines)
-        if kind == 'review': check_review(f, lines)
-        cap(f, lines, kind)
+        lines = read(f)
+        if lines is not None:
+            lines = check_evidence(f, root, lines); secrets(f, lines)
+            base = os.path.basename(f)
+            in_findings = os.path.basename(os.path.dirname(os.path.abspath(f))) == 'findings'
+            if in_findings and base != 'CLAIMS.md' and not base.startswith('verify-'): kind = 'finding'
+            elif 'review' in base.lower(): kind = 'review'
+            else: kind = 'report'
+            if kind == 'finding': check_finding(f, lines)
+            if kind == 'review': check_review(f, lines)
+            cap(f, lines, kind)
     elif len(args) == 2:
         lint_plan(args[0], args[1])
     else:
