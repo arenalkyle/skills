@@ -143,6 +143,7 @@ The first column is the requirement's id from SPEC.md; `plan-lint` follows it. `
 
 ## Lifecycles
 | Thing | Created | Repeated | Resumed after close | Restart | Two at once |
+|---|---|---|---|---|---|
 
 ## Reality check
 ### Tools
