@@ -54,6 +54,22 @@ scripts_lf() {
   ! grep -E '(^|[[:space:]])[iw]/(crlf|mixed)' <<<"$eol"
 }
 
+skill_files=(grill-the-plan/SKILL.md)
+
+no_model_key() {
+  local f
+  for f in "${skill_files[@]}"; do
+    awk 'NR==1 && $0!="---"{exit} NR>1 && $0=="---"{exit} /^model[[:space:]]*:/{exit 1}' "$f" || return 1
+  done
+}
+
+models_line() {
+  local f
+  for f in "${skill_files[@]}"; do
+    awk 'seen && NF {found = /^\*\*Models:\*\*/; exit} /^# /{seen=1} END{exit !found}' "$f" || return 1
+  done
+}
+
 # text_scan <commits|names> <path>...: prints each offending line of the files under the paths.
 text_scan() {
   python3 - "$@" <<'PY'
@@ -105,7 +121,9 @@ check "manifest" manifest
 check "chief skills are gone" chief_gone
 check "plan folders are ignored" plans_ignored
 check "scripts have LF" scripts_lf
-check_text planning/reference planning/reference
+check "no model in frontmatter" no_model_key
+check "models line" models_line
+check_text "skill text" planning/reference grill-the-plan
 
 if [[ $fails != 0 ]]; then echo "$fails failed"; exit 1; fi
 echo "all passed"
