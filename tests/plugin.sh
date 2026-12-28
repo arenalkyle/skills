@@ -54,7 +54,7 @@ scripts_lf() {
   ! grep -E '(^|[[:space:]])[iw]/(crlf|mixed)' <<<"$eol"
 }
 
-skill_files=(grill-the-plan/SKILL.md planning/SKILL.md)
+skill_files=(grill-the-plan/SKILL.md planning/SKILL.md dictator/SKILL.md)
 
 no_model_key() {
   local f
@@ -123,7 +123,7 @@ check "plan folders are ignored" plans_ignored
 check "scripts have LF" scripts_lf
 check "no model in frontmatter" no_model_key
 check "models line" models_line
-check_text "skill text" planning/reference grill-the-plan planning
+check_text "skill text" planning/reference grill-the-plan planning dictator
 
 if [[ $fails != 0 ]]; then echo "$fails failed"; exit 1; fi
 echo "all passed"
