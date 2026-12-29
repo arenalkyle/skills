@@ -26,7 +26,7 @@ try:
     assert not versioned(plugin) and not versioned(market), 'a version key is set'
     assert plugin['name'] in [p['name'] for p in market['plugins']], 'plugin names differ'
     skills = plugin['skills']
-    assert len(skills) == 3, 'expected three skill folders'
+    assert len(skills) == 4, 'expected four skill folders'
     for folder in skills:
         assert os.path.isfile(os.path.join(folder, 'SKILL.md')), f'no SKILL.md in {folder}'
 except (OSError, ValueError, KeyError, AssertionError) as e:
@@ -48,13 +48,20 @@ plans_ignored() {
   [[ -z $tracked && $rule == .gitignore:* ]]
 }
 
+state_ignored() {
+  local f
+  for f in STATUS.md RUN.md HANDOFF.md; do
+    [[ -z $(git ls-files "$f") ]] && git check-ignore -q "$f" || return 1
+  done
+}
+
 scripts_lf() {
   local eol
   eol=$(git ls-files --eol) || return 1
   ! grep -E '(^|[[:space:]])[iw]/(crlf|mixed)' <<<"$eol"
 }
 
-skill_files=(grill-the-plan/SKILL.md planning/SKILL.md dictator/SKILL.md)
+skill_files=(grill-the-plan/SKILL.md planning/SKILL.md dictator/SKILL.md wind-down/SKILL.md)
 
 no_model_key() {
   local f
@@ -92,7 +99,7 @@ else:
     agents = [os.path.basename(a)[:-3] for a in glob.glob('agents/*.md')]
     prefixed = re.compile(re.escape(plugin) + r':([A-Za-z0-9_-]+)')
     alone = re.compile('`(' + '|'.join(map(re.escape, agents)) + ')`')
-    command = re.compile(r'''(?:^|[\s`'"(\[{])(/(?:grill-the-plan|planning|dictator))(?![\w/-])''')
+    command = re.compile(r'''(?:^|[\s`'"(\[{])(/(?:grill-the-plan|planning|dictator|wind-down))(?![\w/-])''')
     def problems(line):
         unknown = [f'{plugin}:{x}' for x in prefixed.findall(line)
                    if not (os.path.isfile(f'{x}/SKILL.md') or x in agents)]
@@ -120,10 +127,11 @@ check_text() {
 check "manifest" manifest
 check "chief skills are gone" chief_gone
 check "plan folders are ignored" plans_ignored
+check "state files are ignored" state_ignored
 check "scripts have LF" scripts_lf
 check "no model in frontmatter" no_model_key
 check "models line" models_line
-check_text "skill text" planning/reference grill-the-plan planning dictator README.md
+check_text "skill text" planning/reference grill-the-plan planning dictator wind-down README.md
 
 if [[ $fails != 0 ]]; then echo "$fails failed"; exit 1; fi
 echo "all passed"

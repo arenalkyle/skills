@@ -1,0 +1,17 @@
+{
+  "description": "Refuses new sub-agents while /kskills:wind-down is closing a session.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Agent|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/wind-down/scripts/refuse-agents\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

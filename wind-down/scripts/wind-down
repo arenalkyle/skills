@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+"""Watch this Claude Code session's plan usage and wind the session down at a stop point.
+
+  wind-down start <1-95> [weekly]   save the stop point; prints `watching <id> ...` or `stop ...`
+  wind-down watch <id>              wait; prints one line and exits:
+      stop <used>    the stop point is reached, new agents are now refused
+      stale          agents are running and the number is old: run `watch` again
+      unknown        the number cannot be refreshed
+      replaced, off  another watch took over, or the user ended this one
+  wind-down grace <id>              wait up to 2 minutes; prints `cutoff <why>`, `refresh`, `replaced` or `off`
+  wind-down off                     end the watch, or let the session start agents again
+
+Usage comes from the statusline input that Kiln or statusline/statusline.js saves.
+Exit codes: 0, 2 for bad input, 3 when the usage is unknown.
+"""
+import datetime, glob, json, os, random, sys, time
+
+USAGE = 'usage: /kskills:wind-down <1-95> [weekly] | off'
+WINDOWS = {'five_hour': '5-hour', 'seven_day': 'weekly'}
+CONFIG = os.environ.get('CLAUDE_CONFIG_DIR') or os.path.join(os.path.expanduser('~'), '.claude')
+SESSION = os.environ.get('CLAUDE_CODE_SESSION_ID', '')
+STATE = os.path.join(CONFIG, 'state', 'wind-down', SESSION + '.json')
+POLL = float(os.environ.get('WIND_DOWN_POLL', 20))      # seconds between looks
+REFRESH_WAIT = float(os.environ.get('WIND_DOWN_REFRESH_WAIT', 60))
+GRACE_WAIT = float(os.environ.get('WIND_DOWN_GRACE_WAIT', 120))
+RECENT = 600          # another session's number counts for this long
+AGENT_BUSY = 600      # an agent's transcript written this recently means it is running
+GRACE = 600           # agents get this long to wrap up
+ABANDONED = 86400     # a watch whose session has been silent this long ends
+
+
+def say(line, code=0):
+    print(line, flush=True)
+    sys.exit(code)
+
+
+def load(path):
+    try:
+        with open(path, encoding='utf-8') as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save(state):
+    os.makedirs(os.path.dirname(STATE), exist_ok=True)
+    tmp = f'{STATE}.{os.getpid()}.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(state, f)
+    for attempt in range(20):
+        try:
+            return os.replace(tmp, STATE)
+        except PermissionError:   # Windows: someone is reading it
+            time.sleep(0.05)
+    os.remove(tmp)
+    sys.exit('wind-down: could not write ' + STATE)
+
+
+def current(watch_id):
+    """The state of this watch. Exits when it was ended or replaced."""
+    state = load(STATE)
+    if not state:
+        say('off')
+    if state.get('id') != watch_id:
+        say('replaced')
+    return state
+
+
+def when(ts):
+    try:
+        return datetime.datetime.strptime(ts[:19] + '+0000', '%Y-%m-%dT%H:%M:%S%z').timestamp()
+    except (TypeError, ValueError):
+        return 0
+
+
+def snapshot(path):
+    data = load(path)
+    payload = data.get('payload')
+    payload = payload if isinstance(payload, dict) else {}
+    limits = payload.get('rate_limits')
+    return {'ts': when(data.get('ts')), 'transcript': payload.get('transcript_path') or '',
+            'limits': limits if isinstance(limits, dict) else {}}
+
+
+def norm(path):
+    return os.path.normcase(os.path.realpath(path))
+
+
+def ours(snap):
+    try:
+        return bool(snap['transcript']) and \
+            os.path.commonpath([norm(snap['transcript']), norm(CONFIG)]) == norm(CONFIG)
+    except ValueError:   # another drive
+        return False
+
+
+def read(window):
+    """This session's own snapshot, and the window's (used, reset), or None."""
+    data, kiln = os.environ.get('KILN_DATA_DIR'), os.environ.get('KILN_SESSION')
+    own_file = os.path.join(data, 'statusline', kiln + '.json') if data and kiln else ''
+    pattern = '*.json'
+    if not os.path.isfile(own_file):
+        own_file = os.path.join(CONFIG, 'state', 'statusline', f'limits-{SESSION}.json')
+        pattern = 'limits-*.json'
+    own = snapshot(own_file)
+    snaps, now = [own], time.time()
+    if ours(own):
+        folder = glob.escape(os.path.dirname(own_file))
+        for path in glob.glob(os.path.join(folder, pattern)):
+            if norm(path) != norm(own_file):
+                other = snapshot(path)
+                if now - other['ts'] <= RECENT and ours(other):
+                    snaps.append(other)
+    found = []
+    for snap in snaps:
+        limit = snap['limits'].get(window)
+        limit = limit if isinstance(limit, dict) else {}
+        used, reset = limit.get('used_percentage'), limit.get('resets_at') or 0
+        if isinstance(used, (int, float)) and isinstance(reset, (int, float)) and not 0 < reset <= now:
+            found.append((used, reset))
+    if not found:
+        return own, None
+    newest = max(reset for _, reset in found)
+    return own, max(f for f in found if newest - f[1] <= 600)
+
+
+def agents_busy(transcript):
+    base = transcript[:-6] if transcript.endswith('.jsonl') else ''
+    if base:
+        for folder, _, files in os.walk(os.path.join(base, 'subagents')):
+            for name in files:
+                try:
+                    if name.endswith('.jsonl') and \
+                            time.time() - os.path.getmtime(os.path.join(folder, name)) < AGENT_BUSY:
+                        return True
+                except OSError:
+                    pass
+    return False
+
+
+def close(state, used):
+    state.update(state='closing', started=time.time())
+    save(state)
+    say(f'stop {used:g}')
+
+
+def start(args):
+    weekly = args[1:] == ['weekly']
+    if not args or (args[1:] and not weekly) or not (args[0].isascii() and args[0].isdigit()):
+        say(USAGE, 2)
+    stop = int(args[0])
+    if stop > 95:
+        say(f'{stop} is too high: above 95% agents have no room to close out. {USAGE}', 2)
+    if stop < 1:
+        say(USAGE, 2)
+    if load(STATE).get('state') == 'closing':
+        say('already wound down: run `/kskills:wind-down off` first', 2)
+    window = 'seven_day' if weekly else 'five_hour'
+    _, number = read(window)
+    if not number:
+        say('unknown', 3)
+    used, reset = number
+    state = {'id': f'{random.getrandbits(32):08x}', 'state': 'watching', 'window': window,
+             'stop': stop, 'started': 0, 'beats': 0, 'seen': 0}
+    if used >= stop:
+        print(f'id {state["id"]}')
+        close(state, used)
+    save(state)
+    left = ''
+    if reset:
+        minutes = int((reset - time.time()) / 60)
+        left = f', resets in {minutes // 60}h {minutes % 60}m'
+    say(f'watching {state["id"]}: {WINDOWS[window]} usage {used:g}%, stop point {stop}%{left}')
+
+
+def watch(watch_id):
+    state = current(watch_id)
+    began = time.time()
+    while True:
+        state = current(watch_id)
+        own, number = read(state['window'])
+        if state['state'] == 'closing':
+            say(f'stop {number[0]:g}' if number else 'stop')
+        if number and number[0] >= state['stop']:
+            close(state, number[0])
+        now = time.time()
+        if state['beats'] and own['ts'] > state['seen']:
+            state['beats'] = 0
+            save(state)
+        if state['beats']:
+            if now - began >= REFRESH_WAIT:
+                if state['beats'] >= 2:
+                    say('unknown', 3)
+                beat(state, own)
+        else:
+            near = not number or state['stop'] - number[0] <= 15
+            if now - own['ts'] > (300 if near else 900) and agents_busy(own['transcript']):
+                beat(state, own)
+            if now - own['ts'] > ABANDONED:
+                say('unknown', 3)
+        time.sleep(POLL)
+
+
+def beat(state, own):
+    state.update(beats=state['beats'] + 1, seen=own['ts'])
+    save(state)
+    say('stale')
+
+
+def grace(watch_id):
+    began = time.time()
+    while True:
+        state = current(watch_id)
+        if state['state'] != 'closing':
+            say('not winding down', 2)
+        _, number = read(state['window'])
+        if time.time() - state['started'] >= GRACE:
+            say('cutoff: 10 minutes are up')
+        if number and number[0] >= min(state['stop'] + 5, 97):
+            say(f'cutoff: usage is at {number[0]:g}%')
+        if time.time() - began >= GRACE_WAIT:
+            say('refresh')
+        time.sleep(min(POLL, GRACE_WAIT))
+
+
+def main(argv):
+    if not SESSION or os.path.basename(SESSION) != SESSION:
+        say('no Claude Code session id: update Claude Code', 3)
+    command, args = (argv[0] if argv else ''), argv[1:]
+    if command == 'off' or (command == 'start' and args == ['off']):
+        try:
+            os.remove(STATE)
+        except FileNotFoundError:
+            say('nothing to end')
+        say('off')
+    elif command == 'start':
+        start(args)
+    elif command in ('watch', 'grace') and len(args) == 1:
+        (watch if command == 'watch' else grace)(args[0])
+    else:
+        say(USAGE, 2)
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])

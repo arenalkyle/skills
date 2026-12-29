@@ -267,6 +267,16 @@ function render(data) {
   return parts.filter(Boolean).join(paint(COLORS.separator, " | "));
 }
 
+/** Saves the plan usage for the wind-down skill, in the shape of Kiln's snapshots. */
+function saveLimits({ session_id: id, transcript_path, rate_limits }) {
+  if (!rate_limits || !/^[\w-]+$/.test(id ?? "")) return;
+  const file = path.join(STATE_DIR, `limits-${id}.json`);
+  const payload = { transcript_path, rate_limits };
+  fs.mkdirSync(STATE_DIR, { recursive: true });
+  fs.writeFileSync(`${file}.tmp`, JSON.stringify({ ts: new Date().toISOString(), payload }));
+  fs.renameSync(`${file}.tmp`, file);
+}
+
 let raw = "";
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", (chunk) => (raw += chunk));
@@ -275,5 +285,10 @@ process.stdin.on("end", () => {
     process.stdout.write(render(JSON.parse(raw)));
   } catch {
     process.stdout.write("ctx: ?%");
+  }
+  try {
+    saveLimits(JSON.parse(raw));
+  } catch {
+    // The line is already printed; the skill reports a missing number itself.
   }
 });

@@ -1,5 +1,5 @@
 {
   "name": "kskills",
   "description": "Grill an idea, plan it into sub-plans, and have sub-agents build it.",
-  "skills": ["./grill-the-plan", "./planning", "./dictator"]
+  "skills": ["./grill-the-plan", "./planning", "./dictator", "./wind-down"]
 }

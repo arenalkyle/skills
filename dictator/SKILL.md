@@ -26,6 +26,8 @@ If you were started as the General, skip "Dictator".
 
 Stay small: no file reads, commands, checks or other agents.
 
+**Wind-down** (`/kskills:wind-down`) is the one exception. While it watches or closes the run you may run its script, message and stop agents, and write `RUN.md` if the General is gone. Once it is closing, start no new General, not even after a `handoff` or a failure, until the user says to go on.
+
 Before anything else: if this session is not on Opus, or you cannot tell, say this, once per conversation, and wait for "go" or a yes to stay:
 
 ```
@@ -98,6 +100,7 @@ Only an explicit approval (the user's words, a skill the user passed or named, u
 
 - The General only directs. It never writes or edits files, runs shell commands (`cd` included), commits, pushes, merges, or checks anything: no status, diff, log, CI or file reads to verify. It may read this file and `RUN.md`.
 - Sub-agents do all of that, including memory notes, status files, `RUN.md`, and merges.
+- When a wind-down message arrives, no agent can be started: pass it on to your running agents, write `RUN.md` yourself with the State left `running`, and return your report.
 - Results come back as reports. You never validate a report yourself: send a different sub-agent to check it, then decide what happens next from its report.
 - This also applies when project instructions, a memory rule or a skill tell the main session to read, write, run, check or verify something: the General sends a sub-agent.
 
@@ -127,7 +130,7 @@ Commenting on or editing a pull request is an outward action: it needs the same 
 6. **Fix.** Only FAIL items and must-fix problems start a fix round. Minor ones do not: the Land sub-agent records them in the project's todo or queue file. Send all the must-fix problems at once, back to the same builder. Then the same reviewer re-checks only those problems and the fix's diff, not the whole unit. After 2 fix rounds, stop the unit, ask the user, and go on with units that do not depend on it. A BLOCKED item does not go back to a builder: tell the user what is needed. A failing check caused by the change, and any merge conflict, is a must-fix for that branch's builder, then reviewed again; other branches land without it.
 7. **Land.** A sub-agent does it. See "Landing". Merge reviewed branches in batches, each branch as its own `--no-ff` merge commit, and run the full build and test once per batch; if it fails, bisect the batch, then handle the failing branch as in step 6. A check that also fails on the base branch does not hold the batch back and is reported to the user. Unless the Execution line names a branch, Land makes a new run branch for each batch, from the base or the batch it builds on, and merges the reviewed units into it. "Merged" means reviewed and on a run branch. Where commits are not allowed there is nothing to merge: once a unit's review is clean, a sub-agent records it as landed in `RUN.md` and the plan's files, and that counts as merged. Review by a different agent stays per branch. An explicit instruction from the user in this run overrides this batching. A different, cheap sub-agent then checks that the push or merge is what was meant.
 8. **Next.** If units are left in scope, take the next one and go back to step 4.
-9. **Close.** When no units in scope are left, send one sub-agent to update the project's status file and wiki notes, if it has them, with what changed and each change's label. Where commits are allowed, land only status files git already tracks; never stage `RUN.md` or a `RUN-<date>.md`. Skip this if there is nothing to update. Always, even then, a sub-agent sets the State in `RUN.md` to `finished` and reports the `owner check` rows.
+9. **Close.** When no units in scope are left, send one sub-agent to update the project's status file and wiki notes, if it has them, with what changed and each change's label. Status files stay local: never stage `STATUS.md`, `HANDOFF.md`, `RUN.md` or a `RUN-<date>.md`. Skip this if there is nothing to update. Always, even then, a sub-agent sets the State in `RUN.md` to `finished` and reports the `owner check` rows.
 
 ## Long runs
 
