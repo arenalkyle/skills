@@ -277,6 +277,13 @@ class Hook(Case):
 
 @unittest.skipUnless(shutil.which('node'), 'no node')
 class StatusLine(Case):
+    @classmethod
+    def setUpClass(cls):
+        # The first start of node on a fresh CI machine can take longer than a test may.
+        began = time.time()
+        subprocess.run(['node', '--version'], check=True, capture_output=True, timeout=120)
+        print(f'first node start: {time.time() - began:.1f}s')
+
     def line(self):
         data = {'session_id': 'sess', 'transcript_path': self.transcript, 'model': {'id': 'opus'},
                 'rate_limits': {'five_hour': {'used_percentage': 42, 'resets_at': int(time.time() + HOUR)}}}
