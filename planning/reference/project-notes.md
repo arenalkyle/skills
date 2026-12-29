@@ -1,6 +1,6 @@
 # Project notes
 
-The skills are global; each person's and project's conventions live with them. Read the notes before step 1 of `/grill-the-plan` or `/planning`.
+The skills are global; each person's and project's conventions live with them. Read the notes before step 1 of `/kskills:grill-the-plan` or `/kskills:planning`.
 
 ## Finding them
 

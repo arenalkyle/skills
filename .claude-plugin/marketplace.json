@@ -1,0 +1,13 @@
+{
+  "name": "arenalkyle",
+  "owner": {
+    "name": "arenalkyle"
+  },
+  "description": "Skills and agents for grilling, planning and building with sub-agents.",
+  "plugins": [
+    {
+      "name": "kskills",
+      "source": "./"
+    }
+  ]
+}
