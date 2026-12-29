@@ -16,4 +16,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: bash planning/scripts/tests/run.sh
+      - run: bash wind-down/scripts/tests/run.sh
       - run: bash tests/plugin.sh

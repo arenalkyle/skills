@@ -28,7 +28,7 @@ Colours (256-colour; set `NO_COLOR` to turn them off):
 | `in`, `out` | grey teal, salmon |
 | separators | dim grey |
 
-A segment is hidden when Claude Code does not send its data. `turn` also stays hidden until the next prompt after installing mid-session. State is kept in `~/.claude/state/statusline/`.
+A segment is hidden when Claude Code does not send its data. `turn` also stays hidden until the next prompt after installing mid-session. State is kept in `~/.claude/state/statusline/`, with the plan usage (`limits-<session>.json`) that `/kskills:wind-down` reads.
 
 ## Install
 
