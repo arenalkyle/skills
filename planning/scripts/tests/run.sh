@@ -255,6 +255,90 @@ printf '### Q1 · Which?\n**Answer:** ghp_%s\n' "$(printf 'a%.0s' {1..30})" >"$H
 expect "secret in QA.md fails" 1 'X801' lint
 rm "$H/QA.md"
 
+# --- quotes and "//" in fenced Interfaces ---
+quoted() { # name, fence tag, signature on the first fence line (a second signature follows it)
+  printf '## Interfaces\n```%s\n%s\nfn after()\n```\n| SP-01 |\n| SP-02 |\n' "$2" "$3" >"$H/PLAN.md"
+  sp SP-01 '' "- Produces: \`$3\`\n- Produces: \`fn after()\`" src/one.rs
+  sp SP-02 SP-01 "- Consumes: \`$3\` from SP-01\n- Consumes: \`fn after()\` from SP-01" src/two.rs
+  without "$1" C604
+}
+for tag in python ''; do
+  quoted "/* in a single-quoted string opens no comment ($tag)" "$tag" "def f(g='src/*.py')"
+  quoted "paren in a single-quoted string holds no lines ($tag)" "$tag" "def f(sep='a(')"
+  quoted "floor division is not a comment ($tag)" "$tag" "def f(n=10 // 3, m=10//2)"
+done
+quoted "floor division of a name in a python fence" python "def f(m=n//2)"
+for tag in js jsx ts tsx; do
+  quoted "any single-quoted string is a literal ($tag)" "$tag" "f(x: string, y: 'a(' , z: T & 'b(')"
+done
+for open in '=' '(' '[' '| '; do
+  quoted "untagged string after $open" '' "def f(a, b $open'x(y')$([[ $open == '(' ]] && echo ')')$([[ $open == '[' ]] && echo ']')"
+done
+kept() { # name, fence body (printf format), signature it must still yield
+  printf "## Interfaces\n\`\`\`\n$2\nfn after()\n\`\`\`\n| SP-01 |\n| SP-02 |\n" >"$H/PLAN.md"
+  sp SP-01 '' "- Produces: \`$3\`\n- Produces: \`fn after()\`" src/one.rs
+  sp SP-02 SP-01 "- Consumes: \`$3\` from SP-01\n- Consumes: \`fn after()\` from SP-01" src/two.rs
+  without "$1" C604
+}
+kept "'static then a comment quoting a paren" "fn g(x: Box<dyn T + 'static>, // closes at '('\n) -> u8" "fn g(x: Box<dyn T + 'static>) -> u8"
+kept "lifetimes then an apostrophe in a comment" "fn h<'a, 'b>(x: Foo<'a, 'b>) // both callers' data" "fn h<'a, 'b>(x: Foo<'a, 'b>)"
+kept "bound lifetime then a quoted comma" "fn i(a: Box<dyn Fn() + 'a>, // split on ','\n)" "fn i(a: Box<dyn Fn() + 'a>)"
+kept "'static bound then a quoted space" "struct S<T: 'static> // or ' '" "struct S<T: 'static>"
+kept "lifetime bound then a quoted block comment" "fn j<T: Tr + 'a, /* sep ',' */ U>(a: T)" "fn j<T: Tr + 'a,  U>(a: T)"
+kept "untagged // after a type is a comment" "def made(x: Int): String // Int, not Long" "def made(x: Int): String"
+kept "untagged // after a paren is a comment" "def made(x) // TODO, later" "def made(x)"
+kept "untagged comment starting with a number" "const MAX: u32 = 10 // 3 retries" "const MAX: u32 = 10"
+quoted "prefixed single-quoted string is a literal" '' "def f(sep=rb'a(')"
+for tag in rust ''; do
+  quoted "lifetimes are not strings ($tag)" "$tag" "fn f<'a, 'b>(x: &'a str, y: &'b str, z: Foo<'a, '_>) -> Box<dyn T + 'static>"
+  printf "## Interfaces\n\`\`\`%s\nfn made<'a>(x: &'a str, // don't (\n    y: u32, /* it's ( */\n) // y's\nfn after()\n\`\`\`\n| SP-01 |\n| SP-02 |\n" "$tag" >"$H/PLAN.md"
+  sp SP-01 '' "- Produces: \`fn made<'a>(x: &'a str, y: u32)\`\n- Produces: \`fn after()\`" src/one.rs
+  sp SP-02 SP-01 "- Consumes: \`fn made<'a>(x: &'a str, y: u32)\` from SP-01\n- Consumes: \`fn after()\` from SP-01" src/two.rs
+  without "// and /* comments with apostrophes are dropped ($tag)" C604
+done
+printf '## Interfaces\n```\ndef made(x: Int, // count (of\n  y: Int)\n```\n| SP-01 |\n| SP-02 |\n' >"$H/PLAN.md"
+sp SP-01 '' '- Produces: `def made(x: Int, y: Int)`' src/one.rs
+sp SP-02 SP-01 '- Consumes: `def made(x: Int, y: Int)` from SP-01' src/two.rs
+without "a // comment in an untagged def is dropped" C604
+rm "$H/PLAN.md"
+
+# --- requirements not written as bullets ---
+sp SP-01 '' '- Produces: `a()`' src/one.rs; sp SP-02 '' '- Produces: `b()`' src/two.rs
+printf '| Requirement | Verify | Test | Red | Sub-plan |\n|---|---|---|---|---|\n| R-A9 | review | - | - | SP-01 |\n' >"$H/tests/TEST-PLAN.md"
+for req in '1. **R-A1** (001) Adds. `verify: review`' '**R-A1** (001) Adds.\n`verify: review`' 'R-A1 (001) Adds. `verify: review`' \
+           '### R-A1\n\nAdds. `verify: review`' '| R-A1 | Adds | `verify: review` |'; do
+  printf "$req\n" >"$H/SPEC.md"
+  expect "non-bullet requirement is checked: $req" 0 'C601.*R-A1 has no' lint
+done
+for req in '1. Adds.' '- R-A1 (001) Adds.' '- **R-A1 (001)** Adds.' '- **R-A1:** Adds.' '- [ ] **R-A1** Adds.' '- Adds, unlike R-A2.'; do
+  printf -- '%s `verify: review`\n' "$req" >"$H/SPEC.md"
+  expect "item without an id warns: $req" 0 'C601.*without an id' lint
+done
+printf 'R-A1 is mentioned here, with `verify: review`.\n**R-A2** was dropped.\n\n| R-A3 | moved |\n\nEvery requirement has a `verify:` kind.\n```\n1. **R-A4** `verify: review`\n```\n> **R-A5** `verify: review`\n' >"$H/SPEC.md"
+without "mentions of an id are not requirements" C601
+rm "$H/SPEC.md" "$H/tests/TEST-PLAN.md"
+
+# --- tests written as a table ---
+tests_are() { # Tests section body
+  sp SP-02 '' '- Produces: `b()`' src/two.rs
+  sed -i "/^## Tests/{n;s/.*/$1/}" "$H/sub-plans/SP-02-x.md"
+}
+rows=$(printf '| t%s | 1 |\\n' 1 2 3 4 5 6 7 8 9)
+tests_are "| Test name | Asserts |\\n|---|---|\\n$rows"
+expect "tests written as a table are counted" 0 'C607.*9 tests' lint
+tests_are "- \`adds\` with these values:\\n\\n| Input | Expected |\\n|---|---|\\n$rows"
+without "a value table under a listed test is not tests" C607
+tests_are "- \`adds\`\\n\\n| Test name | Asserts |\\n|---|---|\\n$rows"
+without "a test table next to a list is not counted" C607
+for head in 'Case | Expected' 'Input | Test value'; do
+  tests_are "| $head |\\n|---|---|\\n$rows"
+  without "a value table headed $head is not tests" C607
+done
+tests_are "| Test | Asserts |\\n|---|---|\\n$rows"
+expect "a table headed Test is counted" 0 'C607.*9 tests' lint
+tests_are "The test table below is prose.\\n| test one |\\n| test two |"
+without "table-like lines without a header row are not tests" C607
+
 # --- new-subplan frontmatter ---
 expect "scaffold has a risk key" 0 '^risk:' grep '^risk:' "$P"/sub-plans/SP-01-widget.md
 
