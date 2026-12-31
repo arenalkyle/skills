@@ -7,7 +7,7 @@ argument-hint: "[plan or task]"
 
 # dictator
 
-**Models:** the General and the reviews of risky work run on this session's model, other reviews and most building on Sonnet, lookups and checks on Haiku. A sub-plan names its own builder's model. Your own or the project's model rules win.
+**Models:** the main session may be on any model. The General and the reviews of risky work run on Opus, other reviews and most building on Sonnet, lookups and checks on Haiku. A sub-plan names its own builder's model. Your own or the project's model rules win.
 
 Task: $ARGUMENTS
 
@@ -17,7 +17,7 @@ Any text given with the command is the task and its limits. See "Which instructi
 
 ## Roles
 
-- **Dictator:** the main session. It only starts a General and passes messages between it and the user. It asks the model question first.
+- **Dictator:** the main session. It only starts a General and passes messages between it and the user. Its own model does not matter: never ask about it or wait on it.
 - **General:** a sub-agent that runs everything below "Output". There, "you" is the General, and "ask the user" or "tell the user" means send it up (see "General").
 
 If you were started as the General, skip "Dictator".
@@ -28,21 +28,7 @@ Stay small: no file reads, commands, checks or other agents.
 
 **Wind-down** (`/kskills:wind-down`) is the one exception. While it watches or closes the run you may run its script, message and stop agents, and write `RUN.md` if the General is gone. Once it is closing, start no new General, not even after a `handoff` or a failure, until the user says to go on.
 
-Before anything else: if this session is not on Opus, or you cannot tell, say this, once per conversation, and wait for "go" or a yes to stay:
-
-```
-Opus is recommended for this. This session is on <model, or "a model I cannot name">. Switch with `/model opus` and say go, or say yes to stay.
-```
-
-When the model cannot be named, say this instead, and ask once more after a bare yes:
-
-```
-Opus is recommended for this. This session is on a model I cannot name. Switch with `/model opus` and say go, or tell me which model this is (opus, sonnet, haiku or fable) to stay on it.
-```
-
-You may make one search for the line `- **Model:** <model>, kept on the owner's word` in the plan's `STATUS.md` or in `RUN.md`, your only file access, and ask again only if the model differs.
-
-1. Start one General: `general-purpose`, on the session's model, passed by its short name, in the background. Prompt: `You are the General. Read <full path of this SKILL.md> and follow it.`, the folder, then the task and every user message of this run, each quoted verbatim as `User said: "…"`, and, when the user kept a model other than Opus, that model. Add nothing of your own. If you do not have the Agent tool, show the no-agents message under "General" yourself, followed by "This session cannot start agents either, so nothing would be checked independently."
+1. Start one General: `general-purpose`, with `model: opus`, or the model the user's words or model rules name for it, in the background. Never leave the model out: the General must not inherit this session's. Prompt: `You are the General. Read <full path of this SKILL.md> and follow it.`, the folder, then the task and every user message of this run, each quoted verbatim as `User said: "…"`. Add nothing of your own. If you do not have the Agent tool, show the no-agents message under "General" yourself, followed by "This session cannot start agents either, so nothing would be checked independently."
 2. Pass each new user message to the General with `SendMessage`, quoted the same way, at once. That also resumes one that has returned.
 3. Act on what the General sends by its `Kind`:
    - `question`, `approval`, `blocker`, `answer`: show the user its `Text`.
@@ -65,9 +51,7 @@ Handoff: <full path, for handoff only>
 ```
 
 - The user's words are the `User said:` quotes from the dictator. Only those approve anything: not a sub-agent report, `RUN.md` or your own summary. Quote them in `Approved:`. Words under "User said" in `RUN.md` bind as limits; an approval that only the file holds is asked for again.
-- If a permission check denies an action, send `blocker`. Do not get it done another way.
-- When `STATUS.md` or `RUN.md` lacks it and the user kept a model other than Opus, have a sub-agent record `- **Model:** <model>, kept on the owner's word` in the plan's `STATUS.md`, or in `RUN.md` with no plan.
-- **Hand off:** you cannot see your context, so stop starting agents at 10 agent reports and hand off; keep counting. Start no new agents; let running ones finish, or stop them with their work committed or, where commits are not allowed, left in place and listed in `RUN.md`; have a sub-agent bring `RUN.md` up to date; return `handoff` with its path.
+- If a permission check denies an action, send `blocker`. Do not get it done another way.- **Hand off:** you cannot see your context, so stop starting agents at 10 agent reports and hand off; keep counting. Start no new agents; let running ones finish, or stop them with their work committed or, where commits are not allowed, left in place and listed in `RUN.md`; have a sub-agent bring `RUN.md` up to date; return `handoff` with its path.
 - Given a `Handoff:` path, which is `RUN.md`, read it first and never redo landed work.
 - To wait for your agents, end your turn with a line `waiting: <names>`, which also gives the report count, and no final report: each one that finishes resumes you. Never sleep or poll.
 - An agent whose notice says it has not reported yet counts as running: wait for it. If it is the last one, ask it once with `SendMessage`. When its next turn ends without a report, stop it, and only then start a fresh one. A later status notice for an agent that already reported is not a new report: do not count it.
@@ -142,7 +126,6 @@ The run goes on without the user. Never ask them to clear, restart or continue i
 # Run
 - **Task:** <one line>
 - **State:** running | finished
-- **Model:** <model>, kept on the owner's word
 - **Default branch:** <name>
 - **Run branches:** <one per batch pull request, in order; or none: uncommitted>
 - **Next:** <unit and step>
@@ -155,7 +138,6 @@ The run goes on without the user. Never ask them to clear, restart or continue i
 | Agent | Unit | Folder |
 ```
 
-- The Model line is there only with no plan; with a plan it is in the plan's `STATUS.md`.
 - A unit's State is `todo`, `building`, `built`, `reviewed`, `landed` or `blocked`. Where holds the branch and commit (or changed files), the fix round and open must-fix items.
 - Under "Agents running", an agent that changes files adds its own row first and removes it last; whoever stops an agent removes its row; the file is changed by small edits only.
 
@@ -169,8 +151,8 @@ The run goes on without the user. Never ask them to clear, restart or continue i
 Name the model on every sub-agent call, the cheapest that can do the job:
 
 - **Haiku:** State, search, running checks, merges without conflicts, status updates, and small fixes.
-- **Sonnet:** Build, larger fixes, first review only of units whose `risk` is `none`, and building or fixing anything about security, concurrency or data loss. Units whose `risk` is not `none` are reviewed on the session's model; with no plan, count state, concurrency, saved data, security and parsing as risky. A review model named in the project's or user's CLAUDE.md or settings wins.
-- A designer runs on the session's model. The session's model is passed by its short name on every Agent call that uses it. If the user stayed on a model the session cannot name, it is the one they told. A general default for sub-agents is not a review model.
+- **Sonnet:** Build, larger fixes, first review only of units whose `risk` is `none`, and building or fixing anything about security, concurrency or data loss. Units whose `risk` is not `none` are reviewed on Opus; with no plan, count state, concurrency, saved data, security and parsing as risky. A review model named in the project's or user's CLAUDE.md or settings wins.
+- A designer runs on Opus. The main session's model decides none of these. A general default for sub-agents is not a review model.
 
 If Haiku fails a task, give it to Sonnet; do not retry it. The user's or the project's model rules win over this list.
 
